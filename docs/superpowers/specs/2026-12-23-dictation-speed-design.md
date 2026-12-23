@@ -64,7 +64,7 @@ The prototype changed B: cutting at every pause added a transcription error ("ca
 - A cleanup request is sent only once the load has finished. If it has not finished within the cleanup budget (section 3), paste raw text and let the load continue.
 - If Ollama is not running, behave as today: paste raw and show cleanup as offline.
 - Keep the 30-minute `keep_alive`; the model takes several GB, and loading at hotkey press covers the idle case.
-- **Experiment, keep only if it measurably helps:** have the load request also carry the real system prompt, so the later cleanup need not re-read it. Verify using the processed-token count in the Ollama logs, not `prompt_eval_count`, which reports the full prompt either way.
+- **Experiment, keep only if it measurably helps:** have the load request also carry the real system prompt, so the later cleanup need not re-read it. Verify using the processed-token count in the Ollama logs, not `prompt_eval_count`, which reports the full prompt either way. **Result: kept.** With an empty assistant message added, the cleanup read about 71 tokens instead of 415 in 10 of 10 runs. Details in `DESIGN.md`.
 
 ### 2. Work while speaking, long dictations only
 

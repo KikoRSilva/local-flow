@@ -75,9 +75,9 @@ Declarations used across targets take the `package` access level. Tests use `@te
 @Test func recentSkipsBrokenLinesAndKeepsOrder() // lines A, "{broken", B, C; limit 2 -> [B, C]
 ```
 
-- [ ] **Step 3:** Run `swift test`. Expected: FAIL, missing members.
+- [ ] **Step 3:** Run `./scripts/test.sh`. Expected: FAIL, missing members.
 - [ ] **Step 4:** Implement. Dates stay ISO 8601.
-- [ ] **Step 5:** Run `swift test`. Expected: PASS. Commit `refactor: extract LocalFlowCore with tests and richer history`.
+- [ ] **Step 5:** Run `./scripts/test.sh`. Expected: PASS. Commit `refactor: extract LocalFlowCore with tests and richer history`.
 
 ### Task 2: Block cutter
 
@@ -101,7 +101,7 @@ Analyse 20 ms frames, carrying partial frames between calls. Cut when the curren
 @Test func chunkSizeDoesNotMatter()          // same audio in chunks of 1, 341 and 16_000 samples -> equal blocks
 ```
 
-- [ ] **Step 2:** Run `swift test --filter BlockCutter`. Expected: FAIL. Implement. Run again. Expected: PASS.
+- [ ] **Step 2:** Run `./scripts/test.sh --filter BlockCutter`. Expected: FAIL. Implement. Run again. Expected: PASS.
 - [ ] **Step 3:** Commit `feat: cut long recordings into blocks at pauses`.
 
 ### Task 3: Pieces and self-corrections
@@ -139,7 +139,7 @@ func ignoresOthers(_ s: String) { #expect(!SelfCorrection.startsWithCorrection(s
 @Test func firstPieceCorrectionHasNothingToReopen() // only piece -> range 0..<1
 ```
 
-- [ ] **Step 2:** Run `swift test --filter PieceList`. Expected: FAIL. Implement. Expected: PASS.
+- [ ] **Step 2:** Run `./scripts/test.sh --filter PieceList`. Expected: FAIL. Implement. Expected: PASS.
 - [ ] **Step 3:** Commit `feat: track dictation pieces and spoken corrections`.
 
 ### Task 4: Speed judgement and model readiness
@@ -193,7 +193,7 @@ package actor ModelReadiness {
 @Test func switchingModelLoadsTheNewOne() async   // prepare a, prepare b -> wait(b) ready after b's own load
 ```
 
-- [ ] **Step 2:** Run `swift test`. Expected: FAIL. Implement. Expected: PASS.
+- [ ] **Step 2:** Run `./scripts/test.sh`. Expected: FAIL. Implement. Expected: PASS.
 - [ ] **Step 3:** Check against the real server: `ollama stop qwen3.5:latest`, call `load`, then `ollama ps` lists the model.
 - [ ] **Step 4:** Commit `feat: judge speed and keep the cleanup model ready`.
 
@@ -262,9 +262,9 @@ package actor DictationSession {
 @Test func twoSessionsDoNotMix() async throws                // interleaved sessions sharing fakes -> each has only its text
 ```
 
-- [ ] **Step 2:** Run `swift test --filter DictationSession`. Expected: FAIL.
+- [ ] **Step 2:** Run `./scripts/test.sh --filter DictationSession`. Expected: FAIL.
 - [ ] **Step 3:** Implement. Keep each function under 50 lines; if the file passes 300 lines, move the cleanup chain to `CleanupChain.swift`.
-- [ ] **Step 4:** Run `swift test` 20 times in a loop. Expected: PASS every time, no timing flakes.
+- [ ] **Step 4:** Run `./scripts/test.sh` 20 times in a loop. Expected: PASS every time, no timing flakes.
 - [ ] **Step 5:** Commit `feat: process long dictations while the user speaks`.
 
 ### Task 6: Wire into the app
@@ -281,7 +281,7 @@ package actor DictationSession {
 - [ ] **Step 3:** On finish: silence gate on the whole recording as today, `session.finish`, dictionary replacements, `join`, paste once, append history with the new fields. On cancel: `session.cancel()`.
 - [ ] **Step 4:** For outcomes `.slow`, `.timedOut`, `.rejected` and `.offline`, flash `Pasted without cleanup` for 1.5 s after pasting. Set `cleanupAvailable` to false only for `.offline`, true for `.done`.
 - [ ] **Step 5:** Replace `warmUpCleanup` with `readiness.prepare` plus a wait. Delete `OllamaClient.warmUp` and the old pipeline code.
-- [ ] **Step 6:** Run `swift test && swift build -c release`. Expected: PASS, no new warnings. Commit `feat: use the new dictation pipeline`.
+- [ ] **Step 6:** Run `./scripts/test.sh && swift build -c release`. Expected: PASS, no new warnings. Commit `feat: use the new dictation pipeline`.
 
 ### Task 7: Quality check, old flow against new
 
@@ -304,7 +304,7 @@ package actor DictationSession {
 - [ ] **Step 1:** Outside the repo, send a load request carrying the real system prompt, then a cleanup with the same system prompt. Repeat 10 times with different transcripts, and read `prompt eval time = … / N tokens` in the Ollama server log.
 - [ ] **Step 2:** If N drops by at least half in 8 of 10 runs, add `system: String?` to `load` and `prepare`, with a test that it is passed through. Otherwise change nothing. Record the result in `DESIGN.md` either way.
 - [ ] **Step 3:** Update the pipeline and latency sections of `DESIGN.md`, and the history fields in `README.md`.
-- [ ] **Step 4:** Run `swift test`, then `./scripts/bundle.sh` without `INSTALL=1`. Expected: `build/LocalFlow.app` exists.
+- [ ] **Step 4:** Run `./scripts/test.sh`, then `./scripts/bundle.sh` without `INSTALL=1`. Expected: `build/LocalFlow.app` exists.
 - [ ] **Step 5:** Commit `docs: describe the new pipeline`. Ask the user before replacing the installed app, then check together: a short dictation, a long one with pauses, Esc midway, and one after `ollama stop qwen3.5:latest`, which must leave the model loaded.
 
 The spec's final check, a week of real use on a Mac that cools properly, happens after this plan.

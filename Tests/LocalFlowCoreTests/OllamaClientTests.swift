@@ -72,7 +72,7 @@ private final class OllamaStubProtocol: URLProtocol {
 
     @Test func loadSendsEmptyMessagesAndKeepsTheModel() async throws {
         let reply = #"{"model":"m","message":{"role":"assistant","content":""},"done_reason":"load","done":true}"#
-        try await client(reply: reply).load(model: "qwen3.5:latest")
+        try await client(reply: reply).load(model: "qwen3.5:latest", system: nil)
         let (request, body) = try sent()
         #expect(request.httpMethod == "POST" && request.url?.path() == "/api/chat")
         #expect(request.timeoutInterval == 120)
@@ -82,9 +82,20 @@ private final class OllamaStubProtocol: URLProtocol {
         #expect(body["stream"] as? Bool == false)
     }
 
+    /// The empty assistant message matters: without it the server cannot reuse what it read.
+    @Test func loadReadsTheSystemPromptAhead() async throws {
+        let reply = #"{"message":{"role":"assistant","content":"x"},"done_reason":"length","done":true}"#
+        try await client(reply: reply).load(model: "m", system: "S")
+        let body = try sent().body
+        #expect(body["messages"] as? [[String: String]]
+            == [["role": "system", "content": "S"], ["role": "assistant", "content": ""]])
+        // Never 0: Ollama then does not return.
+        #expect((body["options"] as? [String: Any])?["num_predict"] as? Int == 1)
+    }
+
     @Test func loadReportsServerErrors() async throws {
         let client = try client(status: 404, reply: #"{"error":"model not found"}"#)
-        await #expect(throws: OllamaError.self) { try await client.load(model: "m") }
+        await #expect(throws: OllamaError.self) { try await client.load(model: "m", system: nil) }
     }
 
     @Test func cleanReadsTextAndSpeed() async throws {

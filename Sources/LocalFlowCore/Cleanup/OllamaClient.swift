@@ -62,11 +62,21 @@ package struct OllamaClient: Cleaner {
         }
     }
 
-    /// Loads the model into memory without generating anything.
-    package func load(model: String) async throws {
+    /// Loads the model into memory and, given `system`, reads that prompt ahead.
+    ///
+    /// Some models (qwen3.5) can only resume from a point the server saved a few tokens before
+    /// the end of an earlier prompt. The empty assistant message pushes the end far enough for
+    /// that point to fall inside the system prompt; see DESIGN.md.
+    package func load(model: String, system: String?) async throws {
         // Ollama treats a chat without messages as a load request.
+        let messages = system.map {
+            [ChatRequest.Message(role: "system", content: $0), .init(role: "assistant", content: "")]
+        } ?? []
         let body = ChatRequest(
-            model: model, messages: [], stream: false, keep_alive: Self.keepAlive, options: nil, think: nil)
+            model: model, messages: messages, stream: false, keep_alive: Self.keepAlive,
+            // At least 1: with 0 Ollama never answers.
+            options: system == nil ? nil : .init(temperature: 0, num_predict: 1),
+            think: Self.isThinkingModel(model) ? false : nil)
         _ = try await post(body, timeout: Self.loadTimeout)
     }
 

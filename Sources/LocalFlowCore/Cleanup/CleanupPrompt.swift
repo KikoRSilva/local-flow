@@ -29,6 +29,13 @@ package enum CleanupLevel: String, Codable, CaseIterable {
     }
 }
 
+extension SessionRequest {
+    /// The same text must be read ahead and used for cleanup, or reading it ahead saves nothing.
+    package var systemPrompt: String {
+        CleanupPrompt.system(level: level, category: context.category, vocabulary: dictionary.words)
+    }
+}
+
 /// Builds the formatter prompt from app/category, text around the cursor,
 /// dictionary, style and editing strength.
 package enum CleanupPrompt {

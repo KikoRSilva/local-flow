@@ -8,7 +8,8 @@ package protocol Transcriber: Sendable {
 /// The language model that cleans up transcripts. The app uses Ollama; tests use fakes.
 package protocol Cleaner: Sendable {
     /// Loads the model into memory. May take many seconds; must not be cancelled by a dictation.
-    func load(model: String) async throws
+    /// With `system`, also reads that prompt, so later cleanups using it start sooner.
+    func load(model: String, system: String?) async throws
     func clean(model: String, system: String, user: String, timeout: TimeInterval) async throws -> CleanerReply
 }
 

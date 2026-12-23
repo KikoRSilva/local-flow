@@ -239,7 +239,10 @@ final class DictationController {
             return
         }
         if settings.cleanup != .off {
-            Task { [readiness, model = settings.ollamaModel] in await readiness.prepare(model: model) }
+            let request = dictation.request
+            Task { [readiness] in
+                await readiness.prepare(model: request.ollamaModel, system: request.systemPrompt)
+            }
         }
         Sound.start.play(enabled: settings.sounds)
         panel.model.level = 0

@@ -7,6 +7,7 @@ private struct ReadinessLoadFailure: Error {}
 /// Records loads; can hold them until released, deaf to cancellation, or fail the first ones.
 private actor ReadinessFakeCleaner: Cleaner {
     private(set) var started: [String] = []
+    private(set) var systems: [String?] = []
     private(set) var finished: [String] = []
     private(set) var sawCancellation = false
     private var held: Set<String>
@@ -19,8 +20,9 @@ private actor ReadinessFakeCleaner: Cleaner {
         failuresLeft = failures
     }
 
-    func load(model: String) async throws {
+    func load(model: String, system: String?) async throws {
         started.append(model)
+        systems.append(system)
         startWaiters.forEach { $0.resume() }
         startWaiters = []
         if held.contains(model) {
@@ -61,6 +63,14 @@ private actor ReadinessFakeCleaner: Cleaner {
         #expect(await readiness.wait(model: "a", until: soon()) == .ready)
         #expect(await cleaner.started == ["a"])
         #expect(await cleaner.sawCancellation == false)
+    }
+
+    @Test func preparePassesTheSystemPrompt() async {
+        let cleaner = ReadinessFakeCleaner()
+        let readiness = ModelReadiness(cleaner: cleaner)
+        await readiness.prepare(model: "a", system: "S")
+        #expect(await readiness.wait(model: "a", until: soon()) == .ready)
+        #expect(await cleaner.systems == ["S"])
     }
 
     @Test func waitReturnsAtItsDeadline() async {

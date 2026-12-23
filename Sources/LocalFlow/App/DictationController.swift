@@ -303,7 +303,7 @@ final class DictationController {
         let seconds = Double(recording.count) / AudioRecorder.sampleRate
         guard seconds >= Self.minSpeechSeconds, AudioRecorder.rms(recording) > Self.silenceRMS else {
             discard(dictation)
-            panel.flash("No speech detected", seconds: 1.2)
+            flashIfIdle("No speech detected", seconds: 1.2)
             return
         }
 
@@ -319,7 +319,7 @@ final class DictationController {
         } catch {
             Log.pipeline.error("Dictation failed: \(error.localizedDescription, privacy: .public)")
             Sound.error.play(enabled: settings.sounds)
-            panel.flash(error.localizedDescription)
+            flashIfIdle(error.localizedDescription)
             return
         }
         if !overlapped {
@@ -328,7 +328,7 @@ final class DictationController {
         }
         updateAvailability(result.outcome)
         guard !result.text.isEmpty else {
-            panel.flash("No speech detected", seconds: 1.2)
+            flashIfIdle("No speech detected", seconds: 1.2)
             return
         }
 
@@ -349,16 +349,28 @@ final class DictationController {
         let context = request.context
         let finalText = TextPostProcessor.join(request.dictionary.apply(to: result.text), after: context.beforeText)
         if context.isSecureField {
-            panel.flash("Secure field: not pasting")
+            flashIfIdle("Secure field: not pasting")
         } else {
             Paster.paste(finalText)
             switch result.outcome {
-            case .slow, .timedOut, .rejected, .offline: panel.flash("Pasted without cleanup", seconds: 1.5)
-            case .done, .short, .off: panel.show(.hidden)
+            case .slow, .timedOut, .rejected, .offline: flashIfIdle("Pasted without cleanup", seconds: 1.5)
+            case .done, .short, .off: hideIfIdle()
             }
         }
         lastTranscript = finalText.trimmingCharacters(in: .whitespaces)
         return finalText
+    }
+
+    /// A dictation that finishes while a newer one is recording must not take over its pill.
+    private func flashIfIdle(_ message: String, seconds: TimeInterval = 2.5) {
+        guard live == nil else { return }
+        panel.flash(message, seconds: seconds)
+    }
+
+    /// Keeps "Transcribing" up while another released dictation is still being processed.
+    private func hideIfIdle() {
+        guard live == nil else { return }
+        panel.show(processing > 1 ? .transcribing : .hidden)
     }
 
     private func record(

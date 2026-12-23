@@ -2,7 +2,18 @@ import Foundation
 
 /// Speech to text. The app uses whisper.cpp; tests use fakes.
 package protocol Transcriber: Sendable {
-    func transcribe(_ samples: [Float], language: String?, prompt: String?) async throws -> String
+    func transcribe(_ samples: [Float], language: String?, prompt: String?) async throws -> Transcription
+}
+
+package struct Transcription: Sendable {
+    package let text: String
+    /// Time spent transcribing, without time queued behind other work.
+    package let duration: Duration
+
+    package init(text: String, duration: Duration) {
+        self.text = text
+        self.duration = duration
+    }
 }
 
 /// The language model that cleans up transcripts. The app uses Ollama; tests use fakes.

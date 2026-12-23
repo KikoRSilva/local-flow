@@ -94,6 +94,31 @@ import Testing
         #expect(!EvalVerdict(comparisons: [uncutFailed]).passed)
     }
 
+    @Test func rejectedOnlyWhenCutIsNotAPass() {
+        let cutRejected = comparison(clip(), uncut: run(), cut: run(blocks: 2, outcome: .rejected))
+        let bothRejected = comparison(clip(), uncut: run(outcome: .rejected), cut: run(blocks: 2, outcome: .rejected))
+        #expect(!EvalVerdict(comparisons: [cutRejected]).passed)
+        #expect(EvalVerdict(comparisons: [bothRejected]).passed)
+    }
+
+    @Test func cleanupThatDropsTextOnlyWhenCutIsNotAPass() {
+        let raw = Array(repeating: "palavra", count: 40).joined(separator: " ")
+        let shortened = Array(repeating: "palavra", count: 20).joined(separator: " ")
+        let long = clip(reference: raw)
+        let lost = comparison(long, uncut: run(raw: raw, text: raw), cut: run(raw: raw, text: shortened, blocks: 2))
+        let sameInBoth = comparison(
+            long, uncut: run(raw: raw, text: shortened), cut: run(raw: raw, text: shortened, blocks: 2))
+        #expect(!EvalVerdict(comparisons: [lost]).passed)
+        #expect(EvalVerdict(comparisons: [sameInBoth]).passed)
+    }
+
+    @Test func everyClipMeantToBeCutMustBeCut() {
+        let meant = clip(mustBeCut: true)
+        let other = comparison(clip(), uncut: run(), cut: run(blocks: 2))
+        #expect(!EvalVerdict(comparisons: [other, comparison(meant, uncut: run(), cut: run())]).passed)
+        #expect(EvalVerdict(comparisons: [other, comparison(meant, uncut: run(), cut: run(blocks: 2))]).passed)
+    }
+
     @Test func nothingComparedIsNotAPass() {
         #expect(!EvalVerdict(comparisons: []).passed)
         // No clip was cut, so the two flows were the same.
@@ -107,6 +132,7 @@ import Testing
         #expect(clips.count == 12)
         #expect(clips.filter { $0.voice == "Joana" }.count == 8)
         #expect(clips.filter { !$0.mustNotContain.isEmpty }.count >= 4)
+        #expect(clips.filter { $0.mustBeCut == true }.count == 7)
     }
 
     @Test func manifestReferencesAndChecksMatchTheScripts() throws {
@@ -134,10 +160,10 @@ import Testing
         .appendingPathComponent("Eval/manifest.json")
 
     private func clip(
-        reference: String = "a", mustContain: [String] = [], mustNotContain: [String] = []
+        reference: String = "a", mustContain: [String] = [], mustNotContain: [String] = [], mustBeCut: Bool? = nil
     ) -> EvalClip {
         EvalClip(id: "c", voice: "v", script: reference, reference: reference,
-                 mustContain: mustContain, mustNotContain: mustNotContain)
+                 mustContain: mustContain, mustNotContain: mustNotContain, mustBeCut: mustBeCut)
     }
 
     private func run(

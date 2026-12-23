@@ -284,7 +284,10 @@ import Testing
         let session = session(FakeTranscriber(), cleaner, budget: .milliseconds(200))
         await session.ingest(Self.twoBlocks.samples)
         try await cleaner.waitForStarted(1)
+        let released = ContinuousClock.now
         let result = try await session.finish(Self.twoBlocks.samples)
+        // Well under the 20 s that a cleanup may take while the user speaks.
+        #expect(ContinuousClock.now - released < .seconds(5))
         #expect(result.outcome == .timedOut && result.text == result.rawText)
         #expect(await cleaner.calls.count == 1)  // nothing was left for a second request
         await gate.open()

@@ -173,7 +173,8 @@ extension DictationSessionTests {
     func session(
         _ transcriber: FakeTranscriber, _ cleaner: FakeCleaner, level: CleanupLevel = .medium, before: String = "",
         samples: [SpeedSample] = [], cutting: Bool = true, speed: Double? = nil,
-        budget: Duration = .seconds(20), slowBudget: Duration = .seconds(20), limit: Duration = .seconds(20)
+        budget: Duration = .seconds(20), slowBudget: Duration = .seconds(20), limit: Duration = .seconds(20),
+        readiness: ModelReadiness? = nil
     ) -> DictationSession {
         DictationSession(
             request: SessionRequest(
@@ -182,7 +183,7 @@ extension DictationSessionTests {
                     appName: nil, bundleID: nil, windowTitle: nil, beforeText: before, selectedText: "",
                     afterText: "", isSecureField: false),
                 samples: samples, allowCutting: cutting, recentTokensPerSecond: speed),
-            transcriber: transcriber, cleaner: cleaner, readiness: ModelReadiness(cleaner: cleaner),
+            transcriber: transcriber, cleaner: cleaner, readiness: readiness ?? ModelReadiness(cleaner: cleaner),
             config: SessionConfig(cutter: Self.cutter, budget: budget, slowBudget: slowBudget, backgroundLimit: limit))
     }
 

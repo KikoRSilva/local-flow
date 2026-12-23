@@ -27,11 +27,12 @@ package struct PieceList: Sendable {
         self.units = units
     }
 
-    /// Everything from the first uncleaned piece to the end. When that piece corrects what
-    /// was said before it, the cleaned unit before it is included.
+    /// Everything from the first uncleaned piece to the end. When the cut before that piece
+    /// separates a phrase from what it acts on, the cleaned unit before it is included.
     package var pending: PendingWork? {
         guard let first = pieces.indices.first(where: { unit(containing: $0) == nil }) else { return nil }
-        let reopened = SelfCorrection.startsWithCorrection(pieces[first]) ? unit(containing: first - 1) : nil
+        let isLinked = first > 0 && BoundaryPhrase.links(pieces[first - 1], pieces[first])
+        let reopened = isLinked ? unit(containing: first - 1) : nil
         let start = reopened?.range.lowerBound ?? first
         return PendingWork(
             range: start..<pieces.count,
@@ -75,26 +76,5 @@ package struct PieceList: Sendable {
 
     private static func joined(_ parts: [String]) -> String {
         parts.filter { !$0.isEmpty }.joined(separator: " ")
-    }
-}
-
-/// Recognises spoken corrections such as "não, espera" at the start of a text.
-package enum SelfCorrection {
-    /// Lowercase words without accents, as `words(of:)` returns them.
-    private static let phrases = [
-        ["nao", "espera"], ["alias"], ["quer", "dizer"], ["ou", "melhor"],
-        ["no", "wait"], ["actually"], ["i", "mean"],
-    ]
-
-    /// Ignores case, accents and punctuation; matches whole words only.
-    package static func startsWithCorrection(_ text: String) -> Bool {
-        let words = words(of: text)
-        return phrases.contains { words.starts(with: $0) }
-    }
-
-    private static func words(of text: String) -> [String] {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            .split { !$0.isLetter && !$0.isNumber }
-            .map(String.init)
     }
 }

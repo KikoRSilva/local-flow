@@ -39,7 +39,7 @@ package struct SpeedMemory: Sendable {
         _ result: SessionResult, audioSeconds: Double, model: String, now: Date
     ) -> SpeedMemory {
         // Time spent on several blocks is not comparable with one whole recording.
-        let added = result.blocks == 1
+        let added = result.blocks == 1 && result.hasTypicalTiming
             ? [SpeedSample(model: model, audioSeconds: audioSeconds, transcribeMs: result.transcribeMs)]
             : []
         return SpeedMemory(

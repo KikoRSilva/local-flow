@@ -30,10 +30,13 @@ package struct EvalComparison: Sendable {
 }
 
 /// Whether cutting keeps the quality: overall word error rate at most one percentage point
-/// worse, and no content check lost.
+/// worse, no content check lost, and no cleanup rejected or dropping text only when cut.
 package struct EvalVerdict: Sendable {
     package let uncutErrors: WordErrors
     package let cutErrors: WordErrors
+    /// How much more of the transcript than without cutting a cleanup may leave out.
+    private static let droppedShareLimit = 0.1
+
     /// Reasons to fail; empty means pass.
     package let problems: [String]
     /// Checks that already fail without cutting, so they say nothing about cutting.
@@ -56,6 +59,7 @@ package struct EvalVerdict: Sendable {
                     .filter { !before.contains($0) }
                     .map { "\(item.clip.id): \($0) with cutting only" }
             }
+            + comparisons.flatMap(Self.worseCleanup)
         notCompared = comparisons.flatMap { item in
             EvalScoring.failedChecks(item.clip, text: item.uncut.text).map { "\(item.clip.id): \($0)" }
         }
@@ -67,10 +71,25 @@ package struct EvalVerdict: Sendable {
             .reduce(.zero, +)
     }
 
+    /// The word error rate only covers the raw transcripts, so check what cleanup did to them.
+    private static func worseCleanup(_ item: EvalComparison) -> [String] {
+        let rejected = item.cut.outcome == .rejected && item.uncut.outcome != .rejected
+        let dropsText = keptShare(item.cut) < keptShare(item.uncut) - droppedShareLimit
+        return (rejected ? ["\(item.clip.id): cleanup rejected with cutting only"] : [])
+            + (dropsText ? ["\(item.clip.id): cleanup leaves out more text with cutting"] : [])
+    }
+
+    private static func keptShare(_ run: EvalRun) -> Double {
+        let raw = EvalScoring.words(run.rawText).count
+        return raw == 0 ? 1 : Double(EvalScoring.words(run.text).count) / Double(raw)
+    }
+
     /// Runs that would make the comparison meaningless, such as Ollama being offline.
     private static func invalidRuns(_ comparisons: [EvalComparison]) -> [String] {
         let neverCut = !comparisons.contains { $0.cut.blocks > 1 }
         return (neverCut ? ["no clip was cut, so nothing was compared"] : [])
+            + comparisons.filter { $0.clip.mustBeCut == true && $0.cut.blocks < 2 }
+                .map { "\($0.clip.id): was not cut" }
             + comparisons.flatMap { item in
                 [("without", item.uncut), ("with", item.cut)]
                     .filter { [.offline, .timedOut, .slow, .off].contains($0.1.outcome) }

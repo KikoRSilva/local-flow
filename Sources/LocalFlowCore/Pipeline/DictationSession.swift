@@ -17,14 +17,15 @@ package actor DictationSession {
 
     private static let sampleRate = 16_000.0
     private static let minPieceSeconds = 0.3
-    /// Louder for this long, a piece holds a word rather than a click.
-    private static let minVoicedSeconds = 0.3
+    /// A clear voice for this long is a word rather than a click.
+    private static let minClearSeconds = 0.3
     private static let minCleanupWords = 3
 
     private let request: SessionRequest
     private let transcriber: any Transcriber
     private let config: SessionConfig
     private let chain: CleanupChain
+    private let readiness: ModelReadiness
 
     private var phase = Phase.recording
     /// Whether to cut, transcribe and clean before the key is released.
@@ -42,8 +43,11 @@ package actor DictationSession {
     /// End of the last block taken from `waiting`. The audio after it is handled at release.
     private var takenUpTo = 0
     private var blockFailed = false
-    /// Nil until a first transcription has been judged.
+    private var hasTranscribed = false
+    /// Nil until a transcription has been judged.
     private var slow: Bool?
+    /// Whether no transcription shared the GPU with a cleanup or a model load.
+    private var hasTypicalTiming = true
     private var transcribeTime = Duration.zero
 
     // Cleaning
@@ -64,6 +68,7 @@ package actor DictationSession {
         self.request = request
         self.transcriber = transcriber
         self.config = config
+        self.readiness = readiness
         chain = CleanupChain(request: request, cleaner: cleaner, readiness: readiness)
         cutter = config.cutter
         worksAhead = request.allowCutting
@@ -127,7 +132,8 @@ package actor DictationSession {
         return SessionResult(
             rawText: pieces.rawText, text: pieces.text, transcribeMs: Self.milliseconds(transcribeTime),
             cleanupMs: cleanupTime.map(Self.milliseconds), loadWaitMs: Self.milliseconds(loadWait),
-            blocks: blockCount, tokensPerSecond: tokensPerSecond, slow: slow ?? false, outcome: outcome)
+            blocks: blockCount, tokensPerSecond: tokensPerSecond, slow: slow ?? false, outcome: outcome,
+            hasTypicalTiming: hasTypicalTiming)
     }
 
     private func checkNotCancelled() throws {
@@ -146,7 +152,7 @@ extension DictationSession {
     /// nothing was transcribed. So 1 always means a single call that heard the whole recording,
     /// whose time says how fast this Mac normally is.
     private var blockCount: Int {
-        slow == nil ? 0 : blocksTaken + 1
+        hasTranscribed ? blocksTaken + 1 : 0
     }
 
     private func transcribeWaiting() async {
@@ -182,23 +188,33 @@ extension DictationSession {
     }
 
     /// A part of a recording may be mostly pause, so its loudest moments decide whether it holds
-    /// speech, and a "thank you" that was really said is kept.
+    /// speech, and a "thank you" that was clearly said is kept.
     private func transcribePiece(_ samples: [Float], isWhole: Bool) async throws {
         guard Double(samples.count) >= Self.minPieceSeconds * Self.sampleRate else { return }
-        let voiced = SpeechLevel.voicedSeconds(samples)
-        guard isWhole ? SpeechLevel.averageRMS(samples) > SpeechLevel.silenceRMS : voiced > 0 else { return }
+        let hasSound = isWhole
+            ? SpeechLevel.averageRMS(samples) > SpeechLevel.silenceRMS
+            : SpeechLevel.seconds(samples, above: SpeechLevel.faintRMS) > 0
+        guard hasSound else { return }
+        let gpuBefore = await readiness.gpuUse
+        try checkNotCancelled()
         let result = try await transcriber.transcribe(
             samples, language: request.language, prompt: request.dictionary.whisperPrompt)
         try checkNotCancelled()
 
+        hasTranscribed = true
         transcribeTime += result.duration
-        if slow == nil { judgeSpeed(samples: samples.count, duration: result.duration) }
+        let gpuAfter = await readiness.gpuUse
+        try checkNotCancelled()
+        let sharedGPU = gpuBefore.isBusy || gpuAfter != gpuBefore
+        hasTypicalTiming = hasTypicalTiming && !sharedGPU
+        if slow == nil, !sharedGPU { judgeSpeed(samples: samples.count, duration: result.duration) }
+        let isClearSpeech = SpeechLevel.seconds(samples, above: SpeechLevel.clearRMS) >= Self.minClearSeconds
         pieces = pieces.appending(raw: TextPostProcessor.stripArtifacts(
-            result.text, droppingHallucinations: isWhole || voiced < Self.minVoicedSeconds))
+            result.text, droppingHallucinations: isWhole || !isClearSpeech))
         cleanInBackground()
     }
 
-    /// Only the first transcription counts: later ones may share the GPU with a cleanup.
+    /// Only the first transcription that had the GPU to itself counts.
     private func judgeSpeed(samples: Int, duration: Duration) {
         let isSlow = SpeedJudge.isSlow(
             model: request.whisperModel, audioSeconds: Double(samples) / Self.sampleRate,

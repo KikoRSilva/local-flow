@@ -121,6 +121,9 @@ package struct SessionResult: Sendable {
     package let tokensPerSecond: Double?
     package let slow: Bool
     package let outcome: CleanupOutcome
+    /// False when transcribing shared the GPU with a cleanup or a model load, so `transcribeMs`
+    /// does not tell how fast this Mac is.
+    package let hasTypicalTiming: Bool
 
     package init(
         rawText: String,
@@ -131,7 +134,8 @@ package struct SessionResult: Sendable {
         blocks: Int,
         tokensPerSecond: Double?,
         slow: Bool,
-        outcome: CleanupOutcome
+        outcome: CleanupOutcome,
+        hasTypicalTiming: Bool = true
     ) {
         self.rawText = rawText
         self.text = text
@@ -142,5 +146,6 @@ package struct SessionResult: Sendable {
         self.tokensPerSecond = tokensPerSecond
         self.slow = slow
         self.outcome = outcome
+        self.hasTypicalTiming = hasTypicalTiming
     }
 }

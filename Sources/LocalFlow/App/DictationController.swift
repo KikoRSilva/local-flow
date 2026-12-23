@@ -160,6 +160,8 @@ final class DictationController {
     // MARK: - Hotkey
 
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
+        // Pasting an earlier dictation must not look like a key pressed during this one.
+        guard !Paster.isOwnEvent(event) else { return false }
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
         switch type {
         case .flagsChanged where settings.hotkey.keyCodes.contains(keyCode):
@@ -310,8 +312,6 @@ final class DictationController {
             return
         }
 
-        // Sharing whisper and the GPU with an earlier dictation says nothing about normal speed.
-        let overlapped = processing > 0
         processing += 1
         defer { processing -= 1 }
 
@@ -325,10 +325,8 @@ final class DictationController {
             flashIfIdle(error.localizedDescription)
             return
         }
-        if !overlapped {
-            speed = speed.recording(
-                result, audioSeconds: seconds, model: dictation.request.whisperModel, now: Date())
-        }
+        speed = speed.recording(
+            result, audioSeconds: seconds, model: dictation.request.whisperModel, now: Date())
         updateAvailability(result.outcome)
         guard !result.text.isEmpty else {
             flashIfIdle("No speech detected", seconds: 1.2)
@@ -336,6 +334,8 @@ final class DictationController {
         }
 
         let finalText = deliver(result, request: dictation.request)
+        // Text spoken into a password field must not be stored.
+        guard !dictation.request.context.isSecureField else { return }
         record(result, finalText: finalText, request: dictation.request, seconds: seconds, released: released)
     }
 

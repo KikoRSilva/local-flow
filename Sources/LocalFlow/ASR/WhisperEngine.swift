@@ -80,7 +80,9 @@ final class WhisperEngine: Transcriber, @unchecked Sendable {
         params.print_timestamps = false
         params.print_special = false
         params.translate = false
-        params.no_timestamps = true
+        // Without timestamps whisper cannot tell where a window's last sentence broke off, so it
+        // skips to the next window and that sentence is lost. One window needs none.
+        params.no_timestamps = Double(samples.count) <= Self.windowSeconds * AudioRecorder.sampleRate
         params.suppress_blank = true
         params.n_threads = Int32(max(4, min(8, ProcessInfo.processInfo.activeProcessorCount - 2)))
 
@@ -108,6 +110,9 @@ final class WhisperEngine: Transcriber, @unchecked Sendable {
             }
         }
     }
+
+    /// Whisper hears audio in windows of this length.
+    private static let windowSeconds = 30.0
 
     /// whisper.cpp rejects input shorter than 1 s; pad with silence.
     private static func padToMinimum(_ samples: [Float]) -> [Float] {

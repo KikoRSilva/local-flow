@@ -1,4 +1,4 @@
-/// Owns the single in-flight load of the cleanup model.
+/// Owns the single in-flight load of the cleanup model, and knows when that model is at work.
 package actor ModelReadiness {
     package enum State: Equatable, Sendable { case ready, timedOut, offline }
 
@@ -6,6 +6,16 @@ package actor ModelReadiness {
         let task: Task<State, Never>
         let isFinished: Bool
     }
+
+    /// Compare two of these to learn whether the model used the GPU in between.
+    package struct GPUUse: Equatable, Sendable {
+        fileprivate(set) var running = 0
+        fileprivate(set) var started = 0
+
+        package var isBusy: Bool { running > 0 }
+    }
+
+    package private(set) var gpuUse = GPUUse()
 
     private let cleaner: any Cleaner
     /// The latest load of each model. Finished ones only tell `wait` how they ended.
@@ -22,6 +32,14 @@ package actor ModelReadiness {
     package func prepare(model: String, system: String? = nil) {
         if let load = loads[model], !load.isFinished { return }
         _ = startLoad(of: model, system: system)
+    }
+
+    /// Runs `work`, which uses the model, and counts it until it really ends.
+    package func tracking<T: Sendable>(_ work: @Sendable () async throws -> T) async rethrows -> T {
+        gpuUse.running += 1
+        gpuUse.started += 1
+        defer { gpuUse.running -= 1 }
+        return try await work()
     }
 
     /// Waits for the latest load of `model`, starting one if there has been none.
@@ -59,7 +77,7 @@ package actor ModelReadiness {
 
     private func runLoad(of model: String, system: String?) async -> State {
         do {
-            try await cleaner.load(model: model, system: system)
+            try await tracking { [cleaner] in try await cleaner.load(model: model, system: system) }
             return .ready
         } catch {
             Log.app.error("Could not load the cleanup model: \(error.localizedDescription, privacy: .public)")

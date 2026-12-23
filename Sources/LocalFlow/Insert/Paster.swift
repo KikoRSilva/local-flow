@@ -7,6 +7,8 @@ import CoreGraphics
 @MainActor
 enum Paster {
     static let restoreDelay: TimeInterval = 0.5
+    /// Marks the key events posted here.
+    private static let eventMark: Int64 = 0x4C46_5061_7374
 
     private typealias SavedItem = [NSPasteboard.PasteboardType: Data]
 
@@ -32,6 +34,10 @@ enum Paster {
             guard pasteboard.changeCount == ourChangeCount else { return }
             restore(saved, to: pasteboard)
         }
+    }
+
+    static func isOwnEvent(_ event: CGEvent) -> Bool {
+        event.getIntegerValueField(.eventSourceUserData) == eventMark
     }
 
     static func copy(_ text: String) {
@@ -65,6 +71,7 @@ enum Paster {
         let up = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false)
         down?.flags = .maskCommand
         up?.flags = .maskCommand
+        [down, up].forEach { $0?.setIntegerValueField(.eventSourceUserData, value: eventMark) }
         down?.post(tap: .cghidEventTap)
         up?.post(tap: .cghidEventTap)
     }

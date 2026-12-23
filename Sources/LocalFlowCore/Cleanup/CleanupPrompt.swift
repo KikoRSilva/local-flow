@@ -80,11 +80,12 @@ package enum CleanupPrompt {
     }
 
     /// Rejects outputs where the model answered or rambled instead of formatting.
-    package static func sanitize(output: String, transcript: String) -> String? {
-        let stripped = output
+    package static func sanitize(output: String, transcript: String, before: String = "") -> String? {
+        let unwrapped = output
             .replacingOccurrences(of: "<transcript>", with: "")
             .replacingOccurrences(of: "</transcript>", with: "")
             .trimmingCharacters(in: CharacterSet(charactersIn: "\"“”").union(.whitespacesAndNewlines))
+        let stripped = TextEcho.removing(before, from: unwrapped, transcript: transcript)
         guard !stripped.isEmpty else { return nil }
         let limit = Int(Double(transcript.count) * 1.6) + 40
         guard stripped.count <= limit else { return nil }

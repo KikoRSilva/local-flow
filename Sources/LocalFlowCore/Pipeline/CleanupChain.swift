@@ -29,7 +29,7 @@ struct CleanupChain: Sendable {
     /// ignores both. A reply arriving after that goes nowhere.
     func run(_ work: PendingWork, until deadline: ContinuousClock.Instant) async -> CleanupAttempt {
         let started = ContinuousClock.now
-        let state = await readiness.wait(model: request.ollamaModel, until: deadline)
+        let state = await waitForModel(until: deadline)
         let ready = ContinuousClock.now
         guard state == .ready, ready < deadline, !Task.isCancelled else {
             return CleanupAttempt(
@@ -39,10 +39,18 @@ struct CleanupChain: Sendable {
 
         let reply = await reply(to: work, timeout: deadline - ready, until: deadline)
         return CleanupAttempt(
-            result: Self.judge(reply, transcript: work.raw),
+            result: Self.judge(reply, work: work, before: context(before: work.before).beforeText),
             loadWait: ready - started,
             cleanupTime: ContinuousClock.now - ready,
             tokensPerSecond: try? reply.get().tokensPerSecond)
+    }
+
+    /// Ollama may have been started since the load at the beginning of the dictation, so try again once.
+    private func waitForModel(until deadline: ContinuousClock.Instant) async -> ModelReadiness.State {
+        let state = await readiness.wait(model: request.ollamaModel, until: deadline)
+        guard state == .offline, !Task.isCancelled else { return state }
+        await readiness.prepare(model: request.ollamaModel, system: request.systemPrompt)
+        return await readiness.wait(model: request.ollamaModel, until: deadline)
     }
 
     private func reply(
@@ -71,11 +79,13 @@ struct CleanupChain: Sendable {
     }
 
     private func clean(_ work: PendingWork, timeout: Duration) async throws -> CleanerReply {
-        try await cleaner.clean(
-            model: request.ollamaModel,
-            system: request.systemPrompt,
-            user: CleanupPrompt.user(transcript: work.raw, context: context(before: work.before)),
-            timeout: timeout / .seconds(1))
+        try await readiness.tracking {
+            try await cleaner.clean(
+                model: request.ollamaModel,
+                system: request.systemPrompt,
+                user: CleanupPrompt.user(transcript: work.raw, context: context(before: work.before)),
+                timeout: timeout / .seconds(1))
+        }
     }
 
     /// The caret context as it will be once the earlier pieces are pasted.
@@ -89,11 +99,13 @@ struct CleanupChain: Sendable {
     }
 
     private static func judge(
-        _ reply: Result<CleanerReply, any Error>, transcript: String
+        _ reply: Result<CleanerReply, any Error>, work: PendingWork, before: String
     ) -> CleanupAttempt.Result {
         switch reply {
         case .success(let reply):
-            if let text = CleanupPrompt.sanitize(output: reply.text, transcript: transcript) { return .cleaned(text) }
+            if let text = CleanupPrompt.sanitize(output: reply.text, transcript: work.raw, before: before) {
+                return .cleaned(text)
+            }
             Log.pipeline.warning("Cleanup output rejected; using raw transcript")
             return .rejected
         case .failure(let error as OllamaError) where error.isUnusableReply:

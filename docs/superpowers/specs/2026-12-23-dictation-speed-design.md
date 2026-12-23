@@ -72,7 +72,7 @@ The prototype changed B: cutting at every pause added a transcription error ("ca
 - Each audio sample belongs to exactly one block; cut in the middle of the pause.
 - 15 s is chosen because whisper processes audio in 30 s windows, so large blocks add little work over transcribing in one go.
 - When a block closes, transcribe it, then clean it. Cleaning gets the text already cleaned (or the original text before the caret, for the first block) as preceding context, within the existing 500-character limit.
-- If a block starts with a spoken self-correction ("não, espera", "aliás", "quer dizer", "ou melhor", "no wait", "actually", "I mean"), clean it together with the previous block's raw text and replace that block's result.
+- If a block starts with a spoken self-correction ("não, espera", "aliás", "quer dizer", "ou melhor", "no wait", "actually", "I mean"), clean it together with the previous block's raw text and replace that block's result. (Added after review: also when the phrase ends the previous block, and for spoken line breaks.)
 - On release: transcribe the remaining audio, discard cleanup that has not started, and clean everything still uncleaned in one request. Then join, apply dictionary replacements to the whole text, and paste once.
 - A cleanup already running at release may finish; it shares the single cleanup budget with the final request. If the budget runs out, use whatever pieces are cleaned and raw text for the rest.
 - A cleanup that runs while the user is still speaking has a 20 s limit. If it fails, its text joins the final request.

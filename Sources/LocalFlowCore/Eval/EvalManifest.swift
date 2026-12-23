@@ -27,10 +27,12 @@ package struct EvalClip: Decodable, Sendable {
     /// Phrases the cleaned text must, or must not, hold. Each may list alternatives: "às quatro|às 4".
     package let mustContain: [String]
     package let mustNotContain: [String]
+    /// Long enough, and with pauses, so that a run without a cut would test nothing.
+    package let mustBeCut: Bool?
 
     package init(
         id: String, voice: String, script: String, reference: String,
-        mustContain: [String], mustNotContain: [String]
+        mustContain: [String], mustNotContain: [String], mustBeCut: Bool? = nil
     ) {
         self.id = id
         self.voice = voice
@@ -38,6 +40,7 @@ package struct EvalClip: Decodable, Sendable {
         self.reference = reference
         self.mustContain = mustContain
         self.mustNotContain = mustNotContain
+        self.mustBeCut = mustBeCut
     }
 
     package static func load(from url: URL) throws -> [EvalClip] {

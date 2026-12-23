@@ -2,20 +2,30 @@ import Testing
 @testable import LocalFlowCore
 
 @Suite struct PieceListTests {
-    // MARK: Self-corrections
+    // MARK: Phrases next to a cut
 
     @Test(arguments: ["Não, espera, quarta-feira", "não espera", "Aliás, quero", "quer dizer, às quatro",
                       "Ou melhor, amanhã", "No, wait, Wednesday", "actually Friday", "I mean the other",
                       "NAO ESPERA", "alias, quero", "... aliás, quero", "— “Actually”, Friday", "  No wait",
-                      "Na\u{0303}o, espera", "Actually"])
-    func detectsCorrection(_ text: String) {
-        #expect(SelfCorrection.startsWithCorrection(text))
+                      "Na\u{0303}o, espera", "Actually", "Novo parágrafo.", "new line and then"])
+    func detectsPhraseAfterCut(_ text: String) {
+        #expect(BoundaryPhrase.links("a", text))
     }
 
     @Test(arguments: ["Não mexas nisso", "Esperamos por ti", "No problem", "Actual numbers", "", "...",
                       "Não esperamos", "No waiting", "I meant that", "Não", "I", "Marca, aliás, quarta"])
-    func ignoresOthers(_ text: String) {
-        #expect(!SelfCorrection.startsWithCorrection(text))
+    func ignoresOthersAfterCut(_ text: String) {
+        #expect(!BoundaryPhrase.links("a", text))
+    }
+
+    @Test(arguments: ["Marca terça, não, espera...", "terça. Quer dizer", "Tuesday, I mean,", "fim, novo parágrafo."])
+    func detectsPhraseBeforeCut(_ text: String) {
+        #expect(BoundaryPhrase.links(text, "a"))
+    }
+
+    @Test(arguments: ["não espera por ti", "What do I mean by that", "um parágrafo", ""])
+    func ignoresOthersBeforeCut(_ text: String) {
+        #expect(!BoundaryPhrase.links(text, "a"))
     }
 
     // MARK: Pending work

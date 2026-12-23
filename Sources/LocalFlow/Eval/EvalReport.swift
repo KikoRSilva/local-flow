@@ -18,7 +18,8 @@ enum EvalReport {
         print("Word error rate, cutting on:  \(percent(verdict.cutErrors))")
         verdict.notCompared.forEach { print("Not compared, fails without cutting too: \($0)") }
         verdict.problems.forEach { print("Problem: \($0)") }
-        print(verdict.passed ? "PASS" : "FAIL")
+        let unchecked = verdict.notCompared.isEmpty ? "" : ", except \(verdict.notCompared.count) checks not compared"
+        print(verdict.passed ? "PASS\(unchecked)" : "FAIL")
         fflush(stdout)
     }
 

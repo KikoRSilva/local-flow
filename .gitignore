@@ -5,6 +5,6 @@ DerivedData/
 Models/
 *.bin
 .DS_Store
-vendor/
+vendor
 build/
 Eval/clips/

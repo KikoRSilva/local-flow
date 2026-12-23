@@ -13,12 +13,12 @@ package enum TextPostProcessor {
         "legendas pela comunidade amara.org",
     ]
 
-    package static func stripArtifacts(_ text: String) -> String {
+    package static func stripArtifacts(_ text: String, droppingHallucinations: Bool = true) -> String {
         let range = NSRange(text.startIndex..., in: text)
         let cleaned = artifactPattern.stringByReplacingMatches(in: text, range: range, withTemplate: "")
             .replacingOccurrences(of: #"\s{2,}"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return hallucinations.contains(cleaned.lowercased()) ? "" : cleaned
+        return droppingHallucinations && hallucinations.contains(cleaned.lowercased()) ? "" : cleaned
     }
 
     /// Adds a leading space when inserting right after a word.

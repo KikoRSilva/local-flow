@@ -97,6 +97,7 @@ actor FakeTranscriber: Transcriber {
 actor FakeCleaner: Cleaner {
     struct Call {
         let transcript: String
+        let system: String
         let user: String
         let timeout: TimeInterval
     }
@@ -132,7 +133,7 @@ actor FakeCleaner: Cleaner {
 
     var transcripts: [String] { calls.map(\.transcript) }
 
-    func load(model: String) async throws {
+    func load(model: String, system: String?) async throws {
         try await loading()
         loadCancelled = loadCancelled || Task.isCancelled
         loadsFinished += 1
@@ -141,7 +142,7 @@ actor FakeCleaner: Cleaner {
     func clean(model: String, system: String, user: String, timeout: TimeInterval) async throws -> CleanerReply {
         let transcript = user.components(separatedBy: "<transcript>").last?
             .replacingOccurrences(of: "</transcript>", with: "") ?? ""
-        calls.append(Call(transcript: transcript, user: user, timeout: timeout))
+        calls.append(Call(transcript: transcript, system: system, user: user, timeout: timeout))
         defer { finished += 1 }
         return try await reply(calls.count - 1, transcript)
     }

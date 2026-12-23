@@ -73,8 +73,7 @@ struct CleanupChain: Sendable {
     private func clean(_ work: PendingWork, timeout: Duration) async throws -> CleanerReply {
         try await cleaner.clean(
             model: request.ollamaModel,
-            system: CleanupPrompt.system(
-                level: request.level, category: request.context.category, vocabulary: request.dictionary.words),
+            system: request.systemPrompt,
             user: CleanupPrompt.user(transcript: work.raw, context: context(before: work.before)),
             timeout: timeout / .seconds(1))
     }
@@ -97,8 +96,8 @@ struct CleanupChain: Sendable {
             if let text = CleanupPrompt.sanitize(output: reply.text, transcript: transcript) { return .cleaned(text) }
             Log.pipeline.warning("Cleanup output rejected; using raw transcript")
             return .rejected
-        case .failure(OllamaError.emptyResponse):
-            Log.pipeline.warning("Cleanup output was empty; using raw transcript")
+        case .failure(let error as OllamaError) where error.isUnusableReply:
+            Log.pipeline.warning("\(error.localizedDescription, privacy: .public); using raw transcript")
             return .rejected
         case .failure(let error):
             Log.pipeline.error("Cleanup failed: \(error.localizedDescription, privacy: .public)")

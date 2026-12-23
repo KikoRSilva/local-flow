@@ -5,6 +5,14 @@ package enum OllamaError: LocalizedError {
     case emptyResponse
     case truncated
 
+    /// Ollama answered, but there is no complete text to use.
+    var isUnusableReply: Bool {
+        switch self {
+        case .emptyResponse, .truncated: return true
+        case .badStatus: return false
+        }
+    }
+
     package var errorDescription: String? {
         switch self {
         case .badStatus(let code, let body): return "Ollama returned HTTP \(code): \(body)"

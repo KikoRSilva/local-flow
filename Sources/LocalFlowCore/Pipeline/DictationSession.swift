@@ -17,7 +17,8 @@ package actor DictationSession {
 
     private static let sampleRate = 16_000.0
     private static let minPieceSeconds = 0.3
-    private static let silenceRMS = 0.004
+    /// Louder for this long, a piece holds a word rather than a click.
+    private static let minVoicedSeconds = 0.3
     private static let minCleanupWords = 3
 
     private let request: SessionRequest
@@ -154,7 +155,7 @@ extension DictationSession {
             blocksTaken += 1
             takenUpTo = block.range.upperBound
             do {
-                try await transcribePiece(block.samples)
+                try await transcribePiece(block.samples, isWhole: false)
             } catch {
                 guard phase != .cancelled else { break }
                 Log.pipeline.error("Block failed, will transcribe the whole recording: \(error.localizedDescription, privacy: .public)")
@@ -168,7 +169,7 @@ extension DictationSession {
     private func transcribeRest(of recording: [Float]) async throws {
         if !blockFailed {
             do {
-                return try await transcribePiece(Array(recording.dropFirst(takenUpTo)))
+                return try await transcribePiece(Array(recording.dropFirst(takenUpTo)), isWhole: blocksTaken == 0)
             } catch {
                 try checkNotCancelled()
                 // Without cuts, that call already was the whole recording.
@@ -177,18 +178,23 @@ extension DictationSession {
                 discardPieces()
             }
         }
-        try await transcribePiece(recording)
+        try await transcribePiece(recording, isWhole: true)
     }
 
-    private func transcribePiece(_ samples: [Float]) async throws {
-        guard Self.hasSound(samples) else { return }
+    /// A part of a recording may be mostly pause, so its loudest moments decide whether it holds
+    /// speech, and a "thank you" that was really said is kept.
+    private func transcribePiece(_ samples: [Float], isWhole: Bool) async throws {
+        guard Double(samples.count) >= Self.minPieceSeconds * Self.sampleRate else { return }
+        let voiced = SpeechLevel.voicedSeconds(samples)
+        guard isWhole ? SpeechLevel.averageRMS(samples) > SpeechLevel.silenceRMS : voiced > 0 else { return }
         let result = try await transcriber.transcribe(
             samples, language: request.language, prompt: request.dictionary.whisperPrompt)
         try checkNotCancelled()
 
         transcribeTime += result.duration
         if slow == nil { judgeSpeed(samples: samples.count, duration: result.duration) }
-        pieces = pieces.appending(raw: TextPostProcessor.stripArtifacts(result.text))
+        pieces = pieces.appending(raw: TextPostProcessor.stripArtifacts(
+            result.text, droppingHallucinations: isWhole || voiced < Self.minVoicedSeconds))
         cleanInBackground()
     }
 
@@ -215,12 +221,6 @@ extension DictationSession {
         rejected = []
         lastFailure = nil
         generation += 1
-    }
-
-    private static func hasSound(_ samples: [Float]) -> Bool {
-        guard Double(samples.count) >= minPieceSeconds * sampleRate else { return false }
-        let energy = samples.reduce(0.0) { $0 + Double($1) * Double($1) }
-        return (energy / Double(samples.count)).squareRoot() > silenceRMS
     }
 }
 

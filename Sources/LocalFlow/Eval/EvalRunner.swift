@@ -83,9 +83,10 @@ struct EvalRunner {
 
     /// One dictation, heard at normal speed as the microphone would deliver it.
     private func dictate(_ samples: [Float], cutting: Bool) async throws -> EvalRun {
-        await readiness.prepare(model: settings.ollamaModel)
+        let request = request(cutting: cutting)
+        await readiness.prepare(model: request.ollamaModel, system: request.systemPrompt)
         let session = DictationSession(
-            request: request(cutting: cutting), transcriber: whisper, cleaner: cleaner,
+            request: request, transcriber: whisper, cleaner: cleaner,
             readiness: readiness, config: Self.config)
 
         let chunk = Int(Self.chunkSeconds * AudioRecorder.sampleRate)

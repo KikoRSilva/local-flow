@@ -61,11 +61,26 @@ import Testing
         #expect(await whisper.ranges == [0..<10_400, 18_480..<43_200])
     }
 
-    @Test func silentPieceHallucinationIsDropped() async throws {
+    @Test func hallucinationInNearlySilentPieceIsDropped() async throws {
+        // The middle block holds only a click.
+        let audio = FakeAudio([.speech(0.6), .pause(0.2), .speech(0.1), .pause(0.6), .speech(0.6)]).samples
         let whisper = FakeTranscriber(texts: ["one two three", "Thank you.", "four five"])
         let session = session(whisper, FakeCleaner(), level: .off)
-        await session.ingest(Self.threeBlocks.samples)
-        #expect(try await session.finish(Self.threeBlocks.samples).text == "one two three four five")
+        await session.ingest(audio)
+        let result = try await session.finish(audio)
+        #expect(result.text == "one two three four five" && result.blocks == 3)
+    }
+
+    @Test func spokenThanksInItsOwnPieceIsKept() async throws {
+        let whisper = FakeTranscriber(texts: ["manda-me isso amanhã", "Obrigado."])
+        let session = session(whisper, FakeCleaner(), level: .off)
+        await session.ingest(Self.twoBlocks.samples)
+        #expect(try await session.finish(Self.twoBlocks.samples).text == "manda-me isso amanhã Obrigado.")
+    }
+
+    @Test func wholeRecordingKeepsTheHallucinationFilter() async throws {
+        let session = session(FakeTranscriber(texts: ["Obrigado."]), FakeCleaner(), level: .off)
+        #expect(try await session.finish(Self.short.samples).text.isEmpty)
     }
 
     @Test(arguments: [1, 2]) func blockFailureRetranscribesWhole(failing: Int) async throws {
@@ -339,6 +354,24 @@ import Testing
         let result = try await session.finish(Self.twoBlocks.samples)
         #expect(result.text == "\(heard(0..<10_400)) C(\(heard(10_400..<22_400)))")
         #expect(result.outcome == .rejected)
+    }
+
+    @Test(arguments: [OllamaError.truncated, .emptyResponse])
+    func unusableReplyIsRejectedNotOffline(error: OllamaError) async throws {
+        let session = session(FakeTranscriber(), FakeCleaner { _, _ in throw error })
+        let result = try await session.finish(Self.short.samples)
+        #expect(result.outcome == .rejected && result.text == result.rawText)
+    }
+
+    @Test func cleanupUsesThePromptReadAhead() async throws {
+        let cleaner = FakeCleaner()
+        let request = SessionRequest(
+            language: "pt", whisperModel: "w", dictionary: .empty, level: .medium, ollamaModel: "m",
+            context: .empty, samples: [], allowCutting: true, recentTokensPerSecond: nil)
+        let session = DictationSession(
+            request: request, transcriber: FakeTranscriber(), cleaner: cleaner, readiness: ModelReadiness(cleaner: cleaner))
+        _ = try await session.finish(Self.short.samples)
+        #expect(await cleaner.calls.map(\.system) == [request.systemPrompt])
     }
 
     @Test func laterPiecesGetCleanedTextAsContext() async throws {

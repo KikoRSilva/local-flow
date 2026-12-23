@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where the text is going, used to pick a writing style for cleanup.
-enum AppCategory: String, Codable {
+package enum AppCategory: String, Codable {
     case email
     case workMessaging
     case personalMessaging
@@ -49,13 +49,13 @@ enum AppCategory: String, Codable {
         ("github", .developer),
     ]
 
-    static func classify(bundleID: String?, windowTitle: String?) -> AppCategory {
+    package static func classify(bundleID: String?, windowTitle: String?) -> AppCategory {
         if let bundleID, let category = byBundleID[bundleID] { return category }
         let title = windowTitle?.lowercased() ?? ""
         return byTitleKeyword.first { title.contains($0.0) }?.1 ?? .other
     }
 
-    var styleInstruction: String {
+    package var styleInstruction: String {
         switch self {
         case .email:
             return "The text is going into an email. Use complete, well-punctuated sentences and a polished tone. Use paragraphs where the speaker clearly changes topic."

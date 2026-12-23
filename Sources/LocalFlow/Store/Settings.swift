@@ -1,4 +1,5 @@
 import Foundation
+import LocalFlowCore
 
 struct Settings: Codable, Equatable {
     var hotkey: Hotkey = .fn

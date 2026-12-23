@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import Foundation
+import LocalFlowCore
 
 enum AudioRecorderError: LocalizedError {
     case noInputDevice

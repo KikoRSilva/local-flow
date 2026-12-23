@@ -1,12 +1,12 @@
 import Foundation
 
-enum CleanupLevel: String, Codable, CaseIterable {
+package enum CleanupLevel: String, Codable, CaseIterable {
     case off
     case light
     case medium
     case heavy
 
-    var title: String {
+    package var title: String {
         switch self {
         case .off: return "Off (raw whisper)"
         case .light: return "Light"
@@ -15,7 +15,7 @@ enum CleanupLevel: String, Codable, CaseIterable {
         }
     }
 
-    var instruction: String {
+    package var instruction: String {
         switch self {
         case .off:
             return ""
@@ -31,8 +31,8 @@ enum CleanupLevel: String, Codable, CaseIterable {
 
 /// Builds the formatter prompt from app/category, text around the cursor,
 /// dictionary, style and editing strength.
-enum CleanupPrompt {
-    static func system(level: CleanupLevel, category: AppCategory, vocabulary: [String]) -> String {
+package enum CleanupPrompt {
+    package static func system(level: CleanupLevel, category: AppCategory, vocabulary: [String]) -> String {
         let vocabularyLine = vocabulary.isEmpty
             ? ""
             : "\nPreferred spellings for names and terms: \(vocabulary.joined(separator: ", "))."
@@ -62,7 +62,7 @@ enum CleanupPrompt {
         """
     }
 
-    static func user(transcript: String, context: TextContext) -> String {
+    package static func user(transcript: String, context: TextContext) -> String {
         var parts: [String] = []
         if let app = context.appName { parts.append("App: \(app)") }
         if !context.beforeText.isEmpty { parts.append("<before_cursor>\(context.beforeText)</before_cursor>") }
@@ -73,7 +73,7 @@ enum CleanupPrompt {
     }
 
     /// Rejects outputs where the model answered or rambled instead of formatting.
-    static func sanitize(output: String, transcript: String) -> String? {
+    package static func sanitize(output: String, transcript: String) -> String? {
         let stripped = output
             .replacingOccurrences(of: "<transcript>", with: "")
             .replacingOccurrences(of: "</transcript>", with: "")

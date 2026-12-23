@@ -1,10 +1,10 @@
 import Foundation
 
-enum OllamaError: LocalizedError {
+package enum OllamaError: LocalizedError {
     case badStatus(Int, String)
     case emptyResponse
 
-    var errorDescription: String? {
+    package var errorDescription: String? {
         switch self {
         case .badStatus(let code, let body): return "Ollama returned HTTP \(code): \(body)"
         case .emptyResponse: return "Ollama returned an empty response"
@@ -13,12 +13,12 @@ enum OllamaError: LocalizedError {
 }
 
 /// Minimal client for Ollama's /api/chat on localhost.
-struct OllamaClient: Sendable {
-    static let defaultBaseURL = URL(string: "http://127.0.0.1:11434")!
+package struct OllamaClient: Sendable {
+    package static let defaultBaseURL = URL(string: "http://127.0.0.1:11434")!
 
-    let baseURL: URL
+    package let baseURL: URL
 
-    init(baseURL: URL = OllamaClient.defaultBaseURL) {
+    package init(baseURL: URL = OllamaClient.defaultBaseURL) {
         self.baseURL = baseURL
     }
 
@@ -46,7 +46,7 @@ struct OllamaClient: Sendable {
         let message: Message
     }
 
-    func chat(model: String, system: String, user: String, timeout: TimeInterval) async throws -> String {
+    package func chat(model: String, system: String, user: String, timeout: TimeInterval) async throws -> String {
         let body = ChatRequest(
             model: model,
             messages: [.init(role: "system", content: system), .init(role: "user", content: user)],
@@ -74,7 +74,7 @@ struct OllamaClient: Sendable {
     }
 
     /// Loads the model into memory so the first dictation isn't slow.
-    func warmUp(model: String) async throws {
+    package func warmUp(model: String) async throws {
         _ = try await chat(model: model, system: "Reply with OK.", user: "OK", timeout: 120)
     }
 

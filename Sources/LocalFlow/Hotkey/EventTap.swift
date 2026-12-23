@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import LocalFlowCore
 
 /// Session-level CGEventTap for key/modifier events. The handler runs on the
 /// main run loop and returns `true` to swallow the event.

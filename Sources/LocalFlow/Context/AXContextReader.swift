@@ -1,22 +1,6 @@
 import AppKit
 import ApplicationServices
-
-/// Snapshot of where the user is typing, captured at dictation start.
-struct TextContext: Sendable {
-    let appName: String?
-    let bundleID: String?
-    let windowTitle: String?
-    let beforeText: String
-    let selectedText: String
-    let afterText: String
-    let isSecureField: Bool
-
-    var category: AppCategory { AppCategory.classify(bundleID: bundleID, windowTitle: windowTitle) }
-
-    static let empty = TextContext(
-        appName: nil, bundleID: nil, windowTitle: nil,
-        beforeText: "", selectedText: "", afterText: "", isSecureField: false)
-}
+import LocalFlowCore
 
 /// Reads the focused text field through the Accessibility API
 /// (value + selected range, ≤500 chars either side of the cursor).

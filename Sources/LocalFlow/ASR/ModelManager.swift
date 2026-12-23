@@ -1,4 +1,5 @@
 import Foundation
+import LocalFlowCore
 
 enum WhisperModel: String, Codable, CaseIterable {
     case largeV3TurboQ5 = "ggml-large-v3-turbo-q5_0.bin"

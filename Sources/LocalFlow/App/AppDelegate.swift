@@ -1,4 +1,5 @@
 import AppKit
+import LocalFlowCore
 
 /// NSMenuItem that runs a closure.
 private final class ActionItem: NSMenuItem {

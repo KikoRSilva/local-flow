@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Foundation
+import LocalFlowCore
 
 /// Orchestrates hotkey → record → whisper → optional LLM cleanup → paste.
 @MainActor

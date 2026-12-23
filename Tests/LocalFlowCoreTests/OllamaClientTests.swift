@@ -117,9 +117,11 @@ private final class OllamaStubProtocol: URLProtocol {
         }
     }
 
-    @Test func chatStillReturnsText() async throws {
-        let text = try await client(reply: #"{"message":{"content":"OK\n"}}"#)
-            .chat(model: "m", system: "S", user: "U", timeout: 6)
-        #expect(text == "OK")
+    /// A reply cut at the token limit would silently lose the end of the dictation.
+    @Test func cleanRejectsTruncatedReply() async throws {
+        let client = try client(reply: #"{"message":{"content":"Half of a long"},"done_reason":"length"}"#)
+        await #expect(throws: OllamaError.self) {
+            try await client.clean(model: "m", system: "S", user: "U", timeout: 6)
+        }
     }
 }

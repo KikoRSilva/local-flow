@@ -3,11 +3,13 @@ import Foundation
 package enum OllamaError: LocalizedError {
     case badStatus(Int, String)
     case emptyResponse
+    case truncated
 
     package var errorDescription: String? {
         switch self {
         case .badStatus(let code, let body): return "Ollama returned HTTP \(code): \(body)"
         case .emptyResponse: return "Ollama returned an empty response"
+        case .truncated: return "Ollama stopped before the end of the text"
         }
     }
 }
@@ -49,6 +51,7 @@ package struct OllamaClient: Cleaner {
     private struct ChatResponse: Decodable {
         struct Message: Decodable { let content: String }
         let message: Message
+        let done_reason: String?
         let eval_count: Int?
         /// Nanoseconds.
         let eval_duration: Int?
@@ -80,18 +83,10 @@ package struct OllamaClient: Cleaner {
             think: Self.isThinkingModel(model) ? false : nil
         )
         let response = try JSONDecoder().decode(ChatResponse.self, from: await post(body, timeout: timeout))
+        guard response.done_reason != "length" else { throw OllamaError.truncated }
         let text = response.message.content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw OllamaError.emptyResponse }
         return CleanerReply(text: text, tokensPerSecond: response.tokensPerSecond)
-    }
-
-    package func chat(model: String, system: String, user: String, timeout: TimeInterval) async throws -> String {
-        try await clean(model: model, system: system, user: user, timeout: timeout).text
-    }
-
-    /// Loads the model into memory so the first dictation isn't slow.
-    package func warmUp(model: String) async throws {
-        _ = try await chat(model: model, system: "Reply with OK.", user: "OK", timeout: 120)
     }
 
     private func post(_ body: ChatRequest, timeout: TimeInterval) async throws -> Data {

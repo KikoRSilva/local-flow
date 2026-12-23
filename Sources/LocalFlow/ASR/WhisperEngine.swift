@@ -1,5 +1,6 @@
 import CWhisper
 import Foundation
+import LocalFlowCore
 
 enum WhisperError: LocalizedError {
     case modelLoadFailed(String)
@@ -17,7 +18,7 @@ enum WhisperError: LocalizedError {
 
 /// whisper.cpp wrapper. All calls are serialised on one queue; the context is
 /// not thread-safe. Uses the Metal backend (use_gpu) with flash attention.
-final class WhisperEngine: @unchecked Sendable {
+final class WhisperEngine: Transcriber, @unchecked Sendable {
     private let queue = DispatchQueue(label: "localflow.whisper", qos: .userInitiated)
     private var context: OpaquePointer?
 

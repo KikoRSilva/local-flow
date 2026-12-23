@@ -3,7 +3,17 @@ import AVFoundation
 import Foundation
 import LocalFlowCore
 
-/// Orchestrates hotkey → record → whisper → optional LLM cleanup → paste.
+/// One dictation in progress. Each one keeps its own, so an earlier dictation that is
+/// still being processed never mixes with a newer one.
+private struct LiveDictation {
+    let session: DictationSession
+    let request: SessionRequest
+    let audio: AsyncStream<[Float]>.Continuation
+    /// Passes recorded audio to the session in order; ends once `audio` is finished and drained.
+    let feed: Task<Void, Never>
+}
+
+/// Orchestrates hotkey → record → dictation session (whisper, optional LLM cleanup) → paste.
 @MainActor
 final class DictationController {
     enum Status: Equatable {
@@ -34,7 +44,8 @@ final class DictationController {
 
     private let recorder = AudioRecorder()
     private let whisper = WhisperEngine()
-    private let ollama = OllamaClient()
+    private let cleaner: any Cleaner
+    private let readiness: ModelReadiness
     private let panel = StatusPanel()
     private lazy var tap = EventTap { [weak self] type, event in
         self?.handle(type, event) ?? false
@@ -42,11 +53,17 @@ final class DictationController {
 
     private var state: DictationState = .idle
     private var timer: DispatchWorkItem?
-    private var context: TextContext = .empty
+    private var live: LiveDictation?
+    private var speed = SpeedMemory()
+    /// Dictations released but not finished yet.
+    private var processing = 0
     private var modelLoaded = false
 
     init() {
         settings = SettingsStore.load()
+        let ollama = OllamaClient()
+        cleaner = ollama
+        readiness = ModelReadiness(cleaner: ollama)
         recorder.onLevel = { [weak self] level in
             MainActor.assumeIsolated { self?.panel.model.level = level }
         }
@@ -58,7 +75,8 @@ final class DictationController {
         requestPermissions()
         startTapWhenPermitted()
         Task { await loadModel() }
-        Task { await warmUpCleanup() }
+        Task { await prepareCleanup() }
+        Task { await seedSpeed() }
     }
 
     func shutdown() {
@@ -75,7 +93,7 @@ final class DictationController {
         }
         if previous.ollamaModel != newSettings.ollamaModel
             || (previous.cleanup == .off && newSettings.cleanup != .off) {
-            Task { await warmUpCleanup() }
+            Task { await prepareCleanup() }
         }
     }
 
@@ -119,15 +137,24 @@ final class DictationController {
         }
     }
 
-    private func warmUpCleanup() async {
+    /// Loads the cleanup model ahead of use and records whether Ollama is reachable.
+    private func prepareCleanup() async {
         guard settings.cleanup != .off else { return }
-        do {
-            try await ollama.warmUp(model: settings.ollamaModel)
-            cleanupAvailable = true
-        } catch {
-            cleanupAvailable = false
-            Log.pipeline.error("Ollama unavailable: \(error.localizedDescription, privacy: .public)")
-        }
+        let model = settings.ollamaModel
+        await readiness.prepare(model: model)
+        let state = await readiness.wait(model: model, until: .now + Self.loadWait)
+        guard model == settings.ollamaModel else { return } // superseded by a newer choice
+        cleanupAvailable = state == .ready
+        if state != .ready { Log.pipeline.error("Cleanup model not ready: \(String(describing: state), privacy: .public)") }
+    }
+
+    /// Learns this Mac's normal speed from past dictations, off the main thread.
+    private func seedSpeed() async {
+        let past = await Task.detached(priority: .utility) {
+            SpeedJudge.samples(
+                from: HistoryStore.recent(limit: SpeedMemory.maxSamples), defaultModel: Settings().model.rawValue)
+        }.value
+        speed = speed.seeded(with: past)
     }
 
     // MARK: - Hotkey
@@ -175,14 +202,21 @@ final class DictationController {
             schedule(after: DictationMachine.doubleTapWindow) { $0.dispatch(.doubleTapTimeout) }
         case .finish:
             cancelTimer()
-            let samples = recorder.stop()
+            let released = Date()
+            let recording = recorder.stop()
             Sound.stop.play(enabled: settings.sounds)
+            guard let dictation = live else {
+                panel.show(.hidden)
+                return
+            }
+            live = nil
+            dictation.audio.finish()
             panel.show(.transcribing)
-            let capturedContext = context
-            Task { await process(samples, context: capturedContext) }
+            Task { await process(recording, of: dictation, released: released) }
         case .cancel:
             cancelTimer()
             _ = recorder.stop()
+            discardLive()
             panel.show(.hidden)
         }
     }
@@ -193,19 +227,52 @@ final class DictationController {
             panel.flash(status.title)
             return
         }
-        context = AXContextReader.capture()
+        let dictation = makeDictation(context: AXContextReader.capture())
+        live = dictation
         do {
-            try recorder.start()
+            try recorder.start { [audio = dictation.audio] in audio.yield($0) }
         } catch {
+            discardLive()
             state = .idle
             Sound.error.play(enabled: settings.sounds)
             panel.flash(error.localizedDescription)
             return
         }
+        if settings.cleanup != .off {
+            Task { [readiness, model = settings.ollamaModel] in await readiness.prepare(model: model) }
+        }
         Sound.start.play(enabled: settings.sounds)
         panel.model.level = 0
         panel.show(.recording)
         schedule(after: DictationMachine.maxDuration) { $0.dispatch(.maxDuration) }
+    }
+
+    /// Snapshots the settings, so changing them mid-dictation affects only the next one.
+    private func makeDictation(context: TextContext) -> LiveDictation {
+        let now = Date()
+        let request = SessionRequest(
+            language: settings.language, whisperModel: settings.model.rawValue, dictionary: UserDictionary.load(),
+            level: settings.cleanup, ollamaModel: settings.ollamaModel, context: context,
+            samples: speed.samples, allowCutting: speed.allowCutting(now: now),
+            recentTokensPerSecond: speed.recentTokensPerSecond(now: now))
+        let session = DictationSession(
+            request: request, transcriber: whisper, cleaner: cleaner, readiness: readiness)
+        let (stream, audio) = AsyncStream.makeStream(of: [Float].self)
+        let feed = Task.detached(priority: .userInitiated) {
+            for await samples in stream { await session.ingest(samples) }
+        }
+        return LiveDictation(session: session, request: request, audio: audio, feed: feed)
+    }
+
+    private func discardLive() {
+        guard let dictation = live else { return }
+        live = nil
+        discard(dictation)
+    }
+
+    private func discard(_ dictation: LiveDictation) {
+        dictation.feed.cancel()
+        Task { await dictation.session.cancel() }
     }
 
     private func schedule(after seconds: TimeInterval, _ action: @escaping (DictationController) -> Void) {
@@ -229,77 +296,83 @@ final class DictationController {
 
     private static let minSpeechSeconds = 0.3
     private static let silenceRMS: Float = 0.004
-    private static let cleanupTimeout: TimeInterval = 6
+    /// Slightly longer than the load's own 120 s limit, so that its error arrives first.
+    private static let loadWait: Duration = .seconds(125)
 
-    private func process(_ samples: [Float], context: TextContext) async {
-        let started = Date()
-        let seconds = Double(samples.count) / AudioRecorder.sampleRate
-        guard seconds >= Self.minSpeechSeconds, AudioRecorder.rms(samples) > Self.silenceRMS else {
+    private func process(_ recording: [Float], of dictation: LiveDictation, released: Date) async {
+        let seconds = Double(recording.count) / AudioRecorder.sampleRate
+        guard seconds >= Self.minSpeechSeconds, AudioRecorder.rms(recording) > Self.silenceRMS else {
+            discard(dictation)
             panel.flash("No speech detected", seconds: 1.2)
             return
         }
 
-        let dictionary = UserDictionary.load()
-        let raw: String
+        // Sharing whisper and the GPU with an earlier dictation says nothing about normal speed.
+        let overlapped = processing > 0
+        processing += 1
+        defer { processing -= 1 }
+
+        let result: SessionResult
         do {
-            raw = try await whisper.transcribe(samples, language: settings.language, prompt: dictionary.whisperPrompt)
+            await dictation.feed.value
+            result = try await dictation.session.finish(recording)
         } catch {
+            Log.pipeline.error("Dictation failed: \(error.localizedDescription, privacy: .public)")
             Sound.error.play(enabled: settings.sounds)
             panel.flash(error.localizedDescription)
             return
         }
-        let transcribed = Date()
-        let transcript = TextPostProcessor.stripArtifacts(raw)
-        guard !transcript.isEmpty else {
+        if !overlapped {
+            speed = speed.recording(
+                result, audioSeconds: seconds, model: dictation.request.whisperModel, now: Date())
+        }
+        updateAvailability(result.outcome)
+        guard !result.text.isEmpty else {
             panel.flash("No speech detected", seconds: 1.2)
             return
         }
 
-        let (formatted, cleanupMs) = await cleanUp(transcript, context: context, vocabulary: dictionary.words)
-        let finalText = TextPostProcessor.join(dictionary.apply(to: formatted), after: context.beforeText)
+        let finalText = deliver(result, request: dictation.request)
+        record(result, finalText: finalText, request: dictation.request, seconds: seconds, released: released)
+    }
 
+    private func updateAvailability(_ outcome: CleanupOutcome) {
+        switch outcome {
+        case .done: cleanupAvailable = true
+        case .offline: cleanupAvailable = false
+        case .short, .slow, .timedOut, .rejected, .off: break
+        }
+    }
+
+    /// Pastes the text once and returns it as pasted.
+    private func deliver(_ result: SessionResult, request: SessionRequest) -> String {
+        let context = request.context
+        let finalText = TextPostProcessor.join(request.dictionary.apply(to: result.text), after: context.beforeText)
         if context.isSecureField {
             panel.flash("Secure field: not pasting")
         } else {
             Paster.paste(finalText)
-            panel.show(.hidden)
+            switch result.outcome {
+            case .slow, .timedOut, .rejected, .offline: panel.flash("Pasted without cleanup", seconds: 1.5)
+            case .done, .short, .off: panel.show(.hidden)
+            }
         }
         lastTranscript = finalText.trimmingCharacters(in: .whitespaces)
-
-        let entry = HistoryEntry(
-            date: started, app: context.appName, bundleID: context.bundleID,
-            rawText: transcript, finalText: finalText, audioSeconds: seconds,
-            transcribeMs: Int(transcribed.timeIntervalSince(started) * 1000),
-            cleanupMs: cleanupMs, totalMs: Int(Date().timeIntervalSince(started) * 1000))
-        Log.pipeline.info(
-            "Dictation \(seconds, format: .fixed(precision: 1))s audio → whisper \(entry.transcribeMs)ms, cleanup \(cleanupMs ?? 0)ms, total \(entry.totalMs)ms")
-        HistoryStore.append(entry)
+        return finalText
     }
 
-    /// Returns the formatted text and the time spent, or the raw transcript if
-    /// cleanup is off, too short to matter, slow, or produced something unsafe.
-    private func cleanUp(_ transcript: String, context: TextContext, vocabulary: [String]) async -> (String, Int?) {
-        guard settings.cleanup != .off, TextPostProcessor.wordCount(transcript) >= 3 else {
-            return (transcript, nil)
-        }
-        let started = Date()
-        do {
-            let output = try await ollama.chat(
-                model: settings.ollamaModel,
-                system: CleanupPrompt.system(level: settings.cleanup, category: context.category, vocabulary: vocabulary),
-                user: CleanupPrompt.user(transcript: transcript, context: context),
-                timeout: Self.cleanupTimeout)
-            cleanupAvailable = true
-            let elapsed = Int(Date().timeIntervalSince(started) * 1000)
-            guard let safe = CleanupPrompt.sanitize(output: output, transcript: transcript) else {
-                Log.pipeline.warning("Cleanup output rejected; using raw transcript")
-                return (transcript, elapsed)
-            }
-            return (safe, elapsed)
-        } catch {
-            cleanupAvailable = false
-            Log.pipeline.error("Cleanup failed, pasting raw: \(error.localizedDescription, privacy: .public)")
-            return (transcript, nil)
-        }
+    private func record(
+        _ result: SessionResult, finalText: String, request: SessionRequest, seconds: Double, released: Date
+    ) {
+        let entry = HistoryEntry(
+            date: released, app: request.context.appName, bundleID: request.context.bundleID,
+            rawText: result.rawText, finalText: finalText, audioSeconds: seconds,
+            transcribeMs: result.transcribeMs, cleanupMs: result.cleanupMs,
+            totalMs: Int(Date().timeIntervalSince(released) * 1000),
+            whisperModel: request.whisperModel, blocks: result.blocks, loadWaitMs: result.loadWaitMs,
+            tokensPerSecond: result.tokensPerSecond, slow: result.slow, cleanupOutcome: result.outcome)
+        Log.pipeline.info(
+            "Dictation \(seconds, format: .fixed(precision: 1))s audio, \(result.blocks) blocks → whisper \(entry.transcribeMs)ms, cleanup \(entry.cleanupMs ?? 0)ms (\(result.outcome.rawValue, privacy: .public)), total \(entry.totalMs)ms")
+        HistoryStore.append(entry)
     }
 }

@@ -22,14 +22,19 @@ final class AudioRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private var engine: AVAudioEngine?
     private var buffer: [Float] = []
+    private var onSamples: (@Sendable ([Float]) -> Void)?
     private var lastLevelEmit = Date.distantPast
 
     /// Called on the main queue with a 0...1 level, ~25 times per second.
     var onLevel: ((Float) -> Void)?
 
-    func start() throws {
+    /// `onSamples` receives the same samples as the recording, in order, on the audio thread.
+    func start(onSamples: @escaping @Sendable ([Float]) -> Void) throws {
         stopEngine()
-        lock.withLock { buffer = [] }
+        lock.withLock {
+            buffer = []
+            self.onSamples = onSamples
+        }
 
         let engine = AVAudioEngine()
         let input = engine.inputNode
@@ -53,10 +58,13 @@ final class AudioRecorder: @unchecked Sendable {
         self.engine = engine
     }
 
-    /// Stops capture and returns everything recorded since `start()`.
+    /// Stops capture and returns everything recorded since `start()`; `onSamples` is not called again.
     func stop() -> [Float] {
         stopEngine()
-        return lock.withLock { buffer }
+        return lock.withLock {
+            onSamples = nil
+            return buffer
+        }
     }
 
     private func stopEngine() {
@@ -89,7 +97,11 @@ final class AudioRecorder: @unchecked Sendable {
         }
         guard let channel = out.floatChannelData?[0], out.frameLength > 0 else { return }
         let samples = Array(UnsafeBufferPointer(start: channel, count: Int(out.frameLength)))
-        lock.withLock { buffer.append(contentsOf: samples) }
+        // Delivered under the lock so that the listener never has more than `stop()` returns.
+        lock.withLock {
+            buffer.append(contentsOf: samples)
+            onSamples?(samples)
+        }
         emitLevel(samples)
     }
 

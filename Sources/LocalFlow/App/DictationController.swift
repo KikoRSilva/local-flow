@@ -232,7 +232,8 @@ final class DictationController {
         let dictation = makeDictation(context: AXContextReader.capture())
         live = dictation
         do {
-            try recorder.start { [audio = dictation.audio] in audio.yield($0) }
+            let microphone = MicrophoneFinder.device(preferHeadset: settings.useHeadsetMicrophone)
+            try recorder.start(from: microphone) { [audio = dictation.audio] in audio.yield($0) }
         } catch {
             discardLive()
             state = .idle
@@ -308,7 +309,7 @@ final class DictationController {
         let seconds = Double(recording.count) / AudioRecorder.sampleRate
         guard seconds >= Self.minSpeechSeconds, AudioRecorder.rms(recording) > Self.silenceRMS else {
             discard(dictation)
-            flashIfIdle("No speech detected", seconds: 1.2)
+            flashIfIdle(recording.isEmpty ? "No sound from the microphone" : "No speech detected", seconds: 1.2)
             return
         }
 

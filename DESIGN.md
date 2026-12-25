@@ -3,7 +3,7 @@
 Push-to-talk dictation where every step runs on the Mac.
 
 ```
-hotkey (CGEventTap) → mic (AVAudioEngine, 16 kHz mono) → whisper.cpp (Metal)
+hotkey (CGEventTap) → mic (AVCaptureSession, 16 kHz mono) → whisper.cpp (Metal)
     → optional cleanup (Ollama on localhost) → replacements/snippets → paste (pasteboard + Cmd+V)
 ```
 
@@ -13,7 +13,7 @@ Dictations over 15 s that contain pauses are transcribed and cleaned in blocks w
 |---|---|---|
 | Hotkey | Session CGEventTap on `flagsChanged`; fn (63/179), Right Option, or Right Command. The hotkey's own events are swallowed. | `Hotkey/` |
 | Gestures | Pure reducer: hold ≥500 ms = push-to-talk; tap then press again within 500 ms = hands-free lock; fn+space locks too; Esc cancels; another key while holding cancels (the hotkey was used as a modifier); 20 min cap. | `Hotkey/DictationMachine.swift` |
-| Audio | AVAudioEngine input tap → AVAudioConverter → 16 kHz mono Float32 in memory. No AEC/NS/AGC. RMS drives the level meter. | `Audio/` |
+| Audio | AVCaptureSession → 16 kHz mono Float32 in memory. No AEC/NS/AGC. RMS drives the level meter. With a Bluetooth headset as the system microphone, the Mac's own is used instead (unless the lid is closed or the menu says otherwise): the headset's sends silence for about 0.75 s after opening. AVAudioEngine is not used because it delivers nothing when pointed at a microphone other than the default. | `Audio/` |
 | Silence gate | Recordings shorter than 0.3 s or with average RMS below a threshold are dropped before inference (avoids "Thank you." hallucinations). A block of a longer dictation is judged on its loudest 100 ms instead, so that one quiet word in a long pause is kept, and a clearly spoken "Obrigado." is not taken for a hallucination. | `Pipeline/SpeechLevel.swift`, `Pipeline/DictationSession.swift` |
 | ASR | whisper.cpp static libs, Metal + flash attention, greedy decoding. Timestamps only for audio over 30 s: without them whisper loses the sentence that falls on a 30 s boundary. Dictionary words go in as `initial_prompt`. Input is padded to ≥1.1 s. | `ASR/` |
 | Context | At dictation start: frontmost app, window title, and up to 500 characters before and after the caret plus the selection, via Accessibility. Sets `AXManualAccessibility` so Electron/Chromium apps expose text. Password fields are detected: nothing is pasted into them or saved to history. | `Context/` |

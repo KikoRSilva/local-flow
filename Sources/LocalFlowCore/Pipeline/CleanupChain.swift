@@ -18,9 +18,6 @@ struct CleanupAttempt: Sendable {
 
 /// Sends the cleanup requests of one dictation. Keeps no state; the session applies the results.
 struct CleanupChain: Sendable {
-    /// Same limit as the text read around the caret.
-    private static let contextLimit = 500
-
     let request: SessionRequest
     let cleaner: any Cleaner
     let readiness: ModelReadiness
@@ -39,7 +36,7 @@ struct CleanupChain: Sendable {
 
         let reply = await reply(to: work, timeout: deadline - ready, until: deadline)
         return CleanupAttempt(
-            result: Self.judge(reply, work: work, before: context(before: work.before).beforeText),
+            result: Self.judge(reply, work: work, before: textBefore(work)),
             loadWait: ready - started,
             cleanupTime: ContinuousClock.now - ready,
             tokensPerSecond: try? reply.get().tokensPerSecond)
@@ -83,19 +80,15 @@ struct CleanupChain: Sendable {
             try await cleaner.clean(
                 model: request.ollamaModel,
                 system: request.systemPrompt,
-                user: CleanupPrompt.user(transcript: work.raw, context: context(before: work.before)),
+                user: CleanupPrompt.user(transcript: work.raw, context: request.context),
                 timeout: timeout / .seconds(1))
         }
     }
 
-    /// The caret context as it will be once the earlier pieces are pasted.
-    private func context(before pieces: String) -> TextContext {
-        let context = request.context
-        let before = context.beforeText + TextPostProcessor.join(pieces, after: context.beforeText)
-        return TextContext(
-            appName: context.appName, bundleID: context.bundleID, windowTitle: context.windowTitle,
-            beforeText: String(before.suffix(Self.contextLimit)), selectedText: context.selectedText,
-            afterText: context.afterText, isSecureField: context.isSecureField)
+    /// What will stand before this piece once the earlier ones are pasted.
+    private func textBefore(_ work: PendingWork) -> String {
+        let before = request.context.beforeText
+        return before + TextPostProcessor.join(work.before, after: before)
     }
 
     private static func judge(
@@ -103,8 +96,8 @@ struct CleanupChain: Sendable {
     ) -> CleanupAttempt.Result {
         switch reply {
         case .success(let reply):
-            if let text = CleanupPrompt.sanitize(output: reply.text, transcript: work.raw, before: before) {
-                return .cleaned(text)
+            if let text = CleanupPrompt.sanitize(output: reply.text, transcript: work.raw) {
+                return .cleaned(TextPostProcessor.continuing(text, raw: work.raw, after: before))
             }
             Log.pipeline.warning("Cleanup output rejected; using raw transcript")
             return .rejected

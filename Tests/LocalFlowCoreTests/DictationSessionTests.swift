@@ -377,17 +377,28 @@ import Testing
         #expect(await cleaner.calls.map(\.system) == [request.systemPrompt])
     }
 
-    @Test func laterPiecesGetCleanedTextAsContext() async throws {
+    /// Given nearby text, the model repeats it in its answer.
+    @Test func modelNeverSeesTextOutsideTheTranscript() async throws {
         let cleaner = FakeCleaner()
-        let before = String(repeating: "a", count: 495) + "Olá,"
-        let session = session(FakeTranscriber(), cleaner, before: before)
+        let session = session(FakeTranscriber(), cleaner, before: "Texto que já lá estava.")
         await session.ingest(Self.twoBlocks.samples)
         try await cleaner.waitForFinished(1)
         _ = try await session.finish(Self.twoBlocks.samples)
-        let users = await cleaner.calls.map(\.user)
-        let combined = (before + " C(\(heard(0..<10_400)))").suffix(500)
-        #expect(users[0].contains("<before_cursor>\(before)</before_cursor>"))
-        #expect(users[1].contains("<before_cursor>\(combined)</before_cursor>"))
+        #expect(await cleaner.calls.map(\.user) == [
+            "<transcript>\(heard(0..<10_400))</transcript>", "<transcript>\(heard(10_400..<22_400))</transcript>",
+        ])
+    }
+
+    @Test func cleanedTextContinuesTheSentenceBeforeIt() async throws {
+        let cleaner = FakeCleaner { call, _ in
+            CleanerReply(text: call == 0 ? "Que combina mais" : "Com o chão.", tokensPerSecond: nil)
+        }
+        let transcriber = FakeTranscriber(texts: ["que combina mais", "com o chão"])
+        let session = session(transcriber, cleaner, before: "Pinta de azul,")
+        await session.ingest(Self.twoBlocks.samples)
+        try await cleaner.waitForFinished(1)
+        let result = try await session.finish(Self.twoBlocks.samples)
+        #expect(result.text == "que combina mais com o chão.")
     }
 
     // MARK: - Cancelling and mixing

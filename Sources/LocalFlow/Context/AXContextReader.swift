@@ -3,9 +3,9 @@ import ApplicationServices
 import LocalFlowCore
 
 /// Reads the focused text field through the Accessibility API
-/// (value + selected range, ≤500 chars either side of the cursor).
+/// (value + selected range, only the last characters before the cursor).
 enum AXContextReader {
-    static let maxContextChars = 500
+    private static let maxContextChars = 100
 
     static func capture() -> TextContext {
         let app = NSWorkspace.shared.frontmostApplication
@@ -23,42 +23,30 @@ enum AXContextReader {
         guard let focused = element(of: AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute) else {
             return TextContext(
                 appName: app?.localizedName, bundleID: app?.bundleIdentifier, windowTitle: windowTitle,
-                beforeText: "", selectedText: "", afterText: "", isSecureField: false)
+                beforeText: "", isSecureField: false)
         }
 
         let role = string(of: focused, kAXRoleAttribute)
         let subrole = string(of: focused, kAXSubroleAttribute)
         let isSecure = role == "AXSecureTextField" || subrole == kAXSecureTextFieldSubrole
-        let (before, selected, after) = isSecure ? ("", "", "") : textAroundCursor(in: focused)
 
         return TextContext(
             appName: app?.localizedName,
             bundleID: app?.bundleIdentifier,
             windowTitle: windowTitle,
-            beforeText: before,
-            selectedText: selected,
-            afterText: after,
+            beforeText: isSecure ? "" : textBeforeCursor(in: focused),
             isSecureField: isSecure
         )
     }
 
-    private static func textAroundCursor(in element: AXUIElement) -> (String, String, String) {
-        guard let value = string(of: element, kAXValueAttribute) else { return ("", "", "") }
+    private static func textBeforeCursor(in element: AXUIElement) -> String {
+        guard let value = string(of: element, kAXValueAttribute) else { return "" }
         let text = value as NSString
-        guard let range = selectedRange(of: element),
-              range.location >= 0, range.location + range.length <= text.length
-        else {
+        guard let range = selectedRange(of: element), range.location >= 0, range.location <= text.length else {
             // No caret info: treat the whole value as preceding text.
-            return (String(value.suffix(maxContextChars)), "", "")
+            return String(value.suffix(maxContextChars))
         }
-        let before = text.substring(to: range.location)
-        let selected = text.substring(with: NSRange(location: range.location, length: range.length))
-        let after = text.substring(from: range.location + range.length)
-        return (
-            String(before.suffix(maxContextChars)),
-            String(selected.prefix(maxContextChars)),
-            String(after.prefix(maxContextChars))
-        )
+        return String(text.substring(to: range.location).suffix(maxContextChars))
     }
 
     private static func selectedRange(of element: AXUIElement) -> CFRange? {

@@ -180,8 +180,8 @@ extension DictationSessionTests {
             request: SessionRequest(
                 language: "pt", whisperModel: "w", dictionary: .empty, level: level, ollamaModel: "m",
                 context: TextContext(
-                    appName: nil, bundleID: nil, windowTitle: nil, beforeText: before, selectedText: "",
-                    afterText: "", isSecureField: false),
+                    appName: nil, bundleID: nil, windowTitle: nil, beforeText: before,
+                    isSecureField: false),
                 samples: samples, allowCutting: cutting, recentTokensPerSecond: speed),
             transcriber: transcriber, cleaner: cleaner, readiness: readiness ?? ModelReadiness(cleaner: cleaner),
             config: SessionConfig(cutter: Self.cutter, budget: budget, slowBudget: slowBudget, backgroundLimit: limit))

@@ -36,8 +36,10 @@ extension SessionRequest {
     }
 }
 
-/// Builds the formatter prompt from app/category, text around the cursor,
-/// dictionary, style and editing strength.
+/// Builds the formatter prompt from app/category, dictionary, style and editing strength.
+///
+/// The text around the cursor is left out on purpose: the model repeats it. The rule about it
+/// stays, because without it some answers were reworded; see DESIGN.md.
 package enum CleanupPrompt {
     package static func system(level: CleanupLevel, category: AppCategory, vocabulary: [String]) -> String {
         let vocabularyLine = vocabulary.isEmpty
@@ -72,23 +74,19 @@ package enum CleanupPrompt {
     package static func user(transcript: String, context: TextContext) -> String {
         var parts: [String] = []
         if let app = context.appName { parts.append("App: \(app)") }
-        if !context.beforeText.isEmpty { parts.append("<before_cursor>\(context.beforeText)</before_cursor>") }
-        if !context.selectedText.isEmpty { parts.append("<selected_text>\(context.selectedText)</selected_text>") }
-        if !context.afterText.isEmpty { parts.append("<after_cursor>\(context.afterText)</after_cursor>") }
         parts.append("<transcript>\(transcript)</transcript>")
         return parts.joined(separator: "\n")
     }
 
     /// Rejects outputs where the model answered or rambled instead of formatting.
-    package static func sanitize(output: String, transcript: String, before: String = "") -> String? {
+    package static func sanitize(output: String, transcript: String) -> String? {
         let unwrapped = output
             .replacingOccurrences(of: "<transcript>", with: "")
             .replacingOccurrences(of: "</transcript>", with: "")
             .trimmingCharacters(in: CharacterSet(charactersIn: "\"“”").union(.whitespacesAndNewlines))
-        let stripped = TextEcho.removing(before, from: unwrapped, transcript: transcript)
-        guard !stripped.isEmpty else { return nil }
+        guard !unwrapped.isEmpty else { return nil }
         let limit = Int(Double(transcript.count) * 1.6) + 40
-        guard stripped.count <= limit else { return nil }
-        return stripped
+        guard unwrapped.count <= limit else { return nil }
+        return InventedEnding.removing(from: unwrapped, transcript: transcript)
     }
 }

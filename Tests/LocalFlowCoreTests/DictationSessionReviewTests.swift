@@ -72,21 +72,6 @@ extension DictationSessionTests {
         #expect(try await session.finish(Self.short.samples).outcome == .done)
     }
 
-    @Test func earlierTextRepeatedByTheModelIsRemoved() async throws {
-        let texts = ["um dois três quatro cinco seis", "sete oito nove dez"]
-        let cleaner = FakeCleaner { call, transcript in
-            CleanerReply(
-                text: call == 0 ? "Um, dois, três, quatro, cinco, seis." : "Três, quatro, cinco, seis. Sete, oito, nove, dez.",
-                tokensPerSecond: nil)
-        }
-        let session = session(FakeTranscriber(texts: texts), cleaner)
-        await session.ingest(Self.twoBlocks.samples)
-        try await cleaner.waitForFinished(1)
-        let result = try await session.finish(Self.twoBlocks.samples)
-        #expect(result.text == "Um, dois, três, quatro, cinco, seis. Sete, oito, nove, dez.")
-        #expect(result.outcome == .done)
-    }
-
     private func tone(rms: Double, seconds: Double) -> [Float] {
         (0..<Int(seconds * 16_000)).map { Float(rms * 2.0.squareRoot() * sin(Double($0) * 0.9)) }
     }

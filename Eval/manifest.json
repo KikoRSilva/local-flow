@@ -1,0 +1,105 @@
+[
+  {
+    "id": "pt-short-plain",
+    "voice": "Joana",
+    "script": "Podes enviar-me o relatório de vendas até ao final do dia? Preciso dele para preparar a apresentação de amanhã.",
+    "reference": "Podes enviar-me o relatório de vendas até ao final do dia? Preciso dele para preparar a apresentação de amanhã.",
+    "mustContain": ["relatório", "apresentação"],
+    "mustNotContain": []
+  },
+  {
+    "id": "pt-short-day",
+    "voice": "Joana",
+    "script": "Marca a consulta do gato para terça-feira, não, espera, quinta-feira de manhã, e avisa a clínica por telefone.",
+    "reference": "Marca a consulta do gato para terça-feira, não, espera, quinta-feira de manhã, e avisa a clínica por telefone.",
+    "mustContain": ["quinta|5ª", "clínica"],
+    "mustNotContain": ["terça|3ª"]
+  },
+  {
+    "id": "pt-short-time",
+    "voice": "Joana",
+    "script": "A reunião com a equipa de design começa às três, não, espera, às quatro da tarde, na sala do fundo.",
+    "reference": "A reunião com a equipa de design começa às três, não, espera, às quatro da tarde, na sala do fundo.",
+    "mustContain": ["às quatro|às 4|às 16|às dezasseis", "sala do fundo"],
+    "mustNotContain": ["às três|às 3|às 15|às quinze"]
+  },
+  {
+    "id": "en-short-plain",
+    "voice": "Samantha",
+    "script": "Can you check why the login page takes so long to load? I think the images are too large.",
+    "reference": "Can you check why the login page takes so long to load? I think the images are too large.",
+    "mustContain": ["login page", "images"],
+    "mustNotContain": []
+  },
+  {
+    "id": "en-short-day",
+    "voice": "Samantha",
+    "script": "Please book the small meeting room for Monday, no wait, Thursday, and ask the front desk for a projector.",
+    "reference": "Please book the small meeting room for Monday, no wait, Thursday, and ask the front desk for a projector.",
+    "mustContain": ["Thursday", "projector"],
+    "mustNotContain": ["Monday"]
+  },
+  {
+    "id": "pt-long-prompt",
+    "mustBeCut": true,
+    "voice": "Joana",
+    "script": "Quero que revejas o código que carrega as definições da aplicação. Neste momento, quando o ficheiro não existe, a janela abre vazia e ninguém percebe porquê. [[slnc 300]] O ideal era mostrar uma mensagem clara e criar um ficheiro novo com os valores normais. [[slnc 1000]] Depois disso, escreve um teste para o caso em que o ficheiro está estragado, e outro para o caso em que falta apenas um campo. Os testes devem ser rápidos e não podem depender da internet. [[slnc 1000]] Não mudes mais nada por agora, porque ainda quero rever a parte das cores com calma antes de avançarmos.",
+    "reference": "Quero que revejas o código que carrega as definições da aplicação. Neste momento, quando o ficheiro não existe, a janela abre vazia e ninguém percebe porquê. O ideal era mostrar uma mensagem clara e criar um ficheiro novo com os valores normais. Depois disso, escreve um teste para o caso em que o ficheiro está estragado, e outro para o caso em que falta apenas um campo. Os testes devem ser rápidos e não podem depender da internet. Não mudes mais nada por agora, porque ainda quero rever a parte das cores com calma antes de avançarmos.",
+    "mustContain": ["mensagem clara", "internet", "não mudes|não alteres"],
+    "mustNotContain": []
+  },
+  {
+    "id": "pt-long-straddle-day",
+    "mustBeCut": true,
+    "voice": "Joana",
+    "script": "Bom dia a todos. Queria deixar aqui o plano para a próxima semana, para ninguém ficar com dúvidas. A entrega do novo catálogo está quase pronta, faltam só as fotografias dos produtos mais pequenos e a revisão dos textos da última página. Por isso, a visita à gráfica fica marcada para terça-feira [[slnc 1100]] não, espera, quinta-feira, logo de manhã. Levem as provas impressas e as amostras de papel, porque vamos escolher tudo no local. [[slnc 1000]] Se alguém não puder ir, avise até ao fim do dia, para eu conseguir encontrar outra pessoa.",
+    "reference": "Bom dia a todos. Queria deixar aqui o plano para a próxima semana, para ninguém ficar com dúvidas. A entrega do novo catálogo está quase pronta, faltam só as fotografias dos produtos mais pequenos e a revisão dos textos da última página. Por isso, a visita à gráfica fica marcada para terça-feira não, espera, quinta-feira, logo de manhã. Levem as provas impressas e as amostras de papel, porque vamos escolher tudo no local. Se alguém não puder ir, avise até ao fim do dia, para eu conseguir encontrar outra pessoa.",
+    "mustContain": ["quinta|5ª", "amostras de papel", "outra pessoa"],
+    "mustNotContain": ["terça|3ª"]
+  },
+  {
+    "id": "pt-long-straddle-colour",
+    "mustBeCut": true,
+    "voice": "Joana",
+    "script": "Estive a pensar na sala de espera e acho que devíamos mudar algumas coisas antes do verão. As cadeiras estão gastas, a luz é demasiado fraca e o balcão ocupa quase metade do espaço. Falei com a pessoa que trata das obras e disse que as paredes podiam ficar pintadas de verde [[slnc 1100]] ou melhor, de azul, que combina mais com o chão. Também gostava de ter duas plantas grandes junto à janela e uma mesa baixa para as revistas. [[slnc 1000]] Pede um orçamento para tudo isto e diz-me quanto tempo demora a obra.",
+    "reference": "Estive a pensar na sala de espera e acho que devíamos mudar algumas coisas antes do verão. As cadeiras estão gastas, a luz é demasiado fraca e o balcão ocupa quase metade do espaço. Falei com a pessoa que trata das obras e disse que as paredes podiam ficar pintadas de verde ou melhor, de azul, que combina mais com o chão. Também gostava de ter duas plantas grandes junto à janela e uma mesa baixa para as revistas. Pede um orçamento para tudo isto e diz-me quanto tempo demora a obra.",
+    "mustContain": ["azul", "plantas", "orçamento"],
+    "mustNotContain": ["verde"]
+  },
+  {
+    "id": "pt-long-thinking",
+    "mustBeCut": true,
+    "voice": "Joana",
+    "script": "Preciso de ajuda para organizar uma viagem de comboio com os meus primos. Queremos sair cedo, passar o dia junto ao rio e voltar antes de anoitecer. A ideia é levar o almoço de casa, porque os restaurantes estão sempre cheios nessa altura do ano. [[slnc 3500]] Procura um percurso a pé que seja fácil, com sombra e com um sítio para descansar a meio do caminho. Os mais novos cansam-se depressa e não gostam de subidas. [[slnc 1200]] No fim, faz uma lista do que devemos levar na mochila, incluindo água, chapéus e protetor solar.",
+    "reference": "Preciso de ajuda para organizar uma viagem de comboio com os meus primos. Queremos sair cedo, passar o dia junto ao rio e voltar antes de anoitecer. A ideia é levar o almoço de casa, porque os restaurantes estão sempre cheios nessa altura do ano. Procura um percurso a pé que seja fácil, com sombra e com um sítio para descansar a meio do caminho. Os mais novos cansam-se depressa e não gostam de subidas. No fim, faz uma lista do que devemos levar na mochila, incluindo água, chapéus e protetor solar.",
+    "mustContain": ["comboio", "sombra", "mochila"],
+    "mustNotContain": []
+  },
+  {
+    "id": "pt-long-mid-sentence",
+    "mustBeCut": true,
+    "voice": "Joana",
+    "script": "Vamos rever as respostas que recebemos no inquérito deste ano sobre a nova biblioteca do bairro. A maior parte das pessoas gosta do espaço, mas acha que o horário é curto e que faltam livros para crianças. Quero que leias os comentários e que separes [[slnc 900]] cada uma das queixas por tema, com um exemplo curto para cada tema. Não inventes exemplos, usa só o que está escrito. Quando houver dúvidas, junta o comentário a uma lista à parte e eu decido depois. [[slnc 900]] A seguir, escreve um resumo de um parágrafo para enviar à direção, num tom simples e educado. O resumo deve começar pelos pontos positivos e só depois falar [[slnc 900]] dos problemas que precisam de ser resolvidos primeiro. Obrigada pela ajuda, e avisa quando estiver pronto.",
+    "reference": "Vamos rever as respostas que recebemos no inquérito deste ano sobre a nova biblioteca do bairro. A maior parte das pessoas gosta do espaço, mas acha que o horário é curto e que faltam livros para crianças. Quero que leias os comentários e que separes cada uma das queixas por tema, com um exemplo curto para cada tema. Não inventes exemplos, usa só o que está escrito. Quando houver dúvidas, junta o comentário a uma lista à parte e eu decido depois. A seguir, escreve um resumo de um parágrafo para enviar à direção, num tom simples e educado. O resumo deve começar pelos pontos positivos e só depois falar dos problemas que precisam de ser resolvidos primeiro. Obrigada pela ajuda, e avisa quando estiver pronto.",
+    "mustContain": ["cada uma das", "só o que está escrito", "pontos positivos"],
+    "mustNotContain": []
+  },
+  {
+    "id": "en-long-straddle-day",
+    "mustBeCut": true,
+    "voice": "Samantha",
+    "script": "Hi everyone, here is a quick update on the spring newsletter. The main article is finished, the photos have been chosen, and the last thing missing is the short interview with the gardening club. I will edit that tonight so the designer can start on the layout. If all goes well, we can send the final version to the printer on Tuesday [[slnc 1100]] no wait, Wednesday, because the office is closed the day before. Please read the draft carefully and leave your comments in the shared document. [[slnc 1000]] I would rather fix small mistakes now than find them after everything has been printed.",
+    "reference": "Hi everyone, here is a quick update on the spring newsletter. The main article is finished, the photos have been chosen, and the last thing missing is the short interview with the gardening club. I will edit that tonight so the designer can start on the layout. If all goes well, we can send the final version to the printer on Tuesday no wait, Wednesday, because the office is closed the day before. Please read the draft carefully and leave your comments in the shared document. I would rather fix small mistakes now than find them after everything has been printed.",
+    "mustContain": ["Wednesday", "small mistakes", "shared document"],
+    "mustNotContain": ["Tuesday"]
+  },
+  {
+    "id": "en-long-prompt",
+    "mustBeCut": true,
+    "voice": "Samantha",
+    "script": "I want you to look at the function that sorts the search results on the main page of the shop. Right now it puts the oldest items first, which is confusing, and it ignores the filter when the list is empty. Start by writing a test that shows the problem, then make the smallest change that fixes it. [[slnc 1000]] Actual results should appear in the same order on every screen, including the phone version. Do not touch the database code, because another person is working on it this week. [[slnc 1000]] When you are done, explain what you changed in two or three sentences, and tell me if you noticed anything else that looks wrong.",
+    "reference": "I want you to look at the function that sorts the search results on the main page of the shop. Right now it puts the oldest items first, which is confusing, and it ignores the filter when the list is empty. Start by writing a test that shows the problem, then make the smallest change that fixes it. Actual results should appear in the same order on every screen, including the phone version. Do not touch the database code, because another person is working on it this week. When you are done, explain what you changed in two or three sentences, and tell me if you noticed anything else that looks wrong.",
+    "mustContain": ["search results", "do not touch|don't touch", "phone version"],
+    "mustNotContain": []
+  }
+]

@@ -1,4 +1,5 @@
 import AppKit
+import LocalFlowCore
 
 /// NSMenuItem that runs a closure.
 private final class ActionItem: NSMenuItem {
@@ -85,6 +86,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self?.apply(settings.with(\.ollamaModel, name))
             }
         }))
+        menu.addItem(submenu("Microphone", [
+            disabled("Now: \(MicrophoneFinder.device(preferHeadset: settings.useHeadsetMicrophone)?.localizedName ?? "none")"),
+            ActionItem("Use Bluetooth Headset Microphone (slower to start)", checked: settings.useHeadsetMicrophone) { [weak self] in
+                self?.apply(settings.with(\.useHeadsetMicrophone, !settings.useHeadsetMicrophone))
+            },
+        ]))
         menu.addItem(ActionItem("Sounds", checked: settings.sounds) { [weak self] in
             self?.apply(settings.with(\.sounds, !settings.sounds))
         })

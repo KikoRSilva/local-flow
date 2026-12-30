@@ -30,7 +30,7 @@ Menu bar (waveform icon): hotkey (fn / Right Option / Right Command), whisper mo
 
 - `Models/`: ggml whisper models (downloaded on first use)
 - `dictionary.json`: `words` (spelling hints for whisper + LLM), `replacements` (phrase → text), `snippets` (trigger → expansion)
-- `history.jsonl`: one line per dictation, with raw and final text and timings
+- `history.jsonl`: one line per dictation, with raw and final text and timings (`transcribeMs`, `cleanupMs`, `loadWaitMs`, and `totalMs` from release to paste). Also the whisper model, how many `blocks` it was split into, `tokensPerSecond`, whether the Mac was `slow`, and the `cleanupOutcome`: `done`, `short`, `slow`, `timedOut`, `rejected`, `offline` or `off`
 
 ## Requirements
 

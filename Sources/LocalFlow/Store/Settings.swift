@@ -1,4 +1,5 @@
 import Foundation
+import LocalFlowCore
 
 struct Settings: Codable, Equatable {
     var hotkey: Hotkey = .fn
@@ -8,6 +9,8 @@ struct Settings: Codable, Equatable {
     var cleanup: CleanupLevel = .medium
     var ollamaModel: String = "qwen3.5:latest"
     var sounds: Bool = true
+    /// Off: with a Bluetooth headset connected, record from the Mac's own microphone.
+    var useHeadsetMicrophone: Bool = false
     var showDockIcon: Bool = false
 
     init() {}
@@ -22,6 +25,8 @@ struct Settings: Codable, Equatable {
         cleanup = try container.decodeIfPresent(CleanupLevel.self, forKey: .cleanup) ?? defaults.cleanup
         ollamaModel = try container.decodeIfPresent(String.self, forKey: .ollamaModel) ?? defaults.ollamaModel
         sounds = try container.decodeIfPresent(Bool.self, forKey: .sounds) ?? defaults.sounds
+        useHeadsetMicrophone = try container.decodeIfPresent(Bool.self, forKey: .useHeadsetMicrophone)
+            ?? defaults.useHeadsetMicrophone
         showDockIcon = try container.decodeIfPresent(Bool.self, forKey: .showDockIcon) ?? defaults.showDockIcon
     }
 

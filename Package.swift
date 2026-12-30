@@ -11,9 +11,11 @@ let package = Package(
     platforms: [.macOS(.v26)],
     targets: [
         .systemLibrary(name: "CWhisper", path: "Sources/CWhisper"),
+        .target(name: "LocalFlowCore"),
+        .testTarget(name: "LocalFlowCoreTests", dependencies: ["LocalFlowCore"]),
         .executableTarget(
             name: "LocalFlow",
-            dependencies: ["CWhisper"],
+            dependencies: ["CWhisper", "LocalFlowCore"],
             path: "Sources/LocalFlow",
             linkerSettings: [
                 .unsafeFlags(["-L", whisperLibDir]),
